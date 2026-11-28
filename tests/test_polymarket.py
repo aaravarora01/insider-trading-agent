@@ -70,7 +70,8 @@ def test_flagged_wallets_file_is_well_formed():
     assert df["sources"].str.startswith("https://").all()
     selected = {m["id"] for m in MARKETS}
     in_selection = df["market_ids"].map(lambda ids: bool(set(ids) & selected))
-    assert in_selection[df["label"] != "weak"].all()
+    held_out = df["incident"] == "jensen_huang_2026"   # step 6 test labels, scoring only
+    assert (in_selection | held_out)[df["label"] != "weak"].all()
 
 
 def test_wallet_activity_counts_both_roles():
@@ -85,3 +86,24 @@ def test_wallet_activity_counts_both_roles():
     assert act["usd_long_yes"] == pytest.approx(60.0)
     assert act["usd_long_no"] == 0.0
     assert act["taker_share"] == pytest.approx(0.5)
+
+
+def test_api_trades_to_yes_perspective():
+    from polymarket.api import to_trades
+
+    raw = pd.DataFrame({
+        "proxy_wallet": ["0xA", "0xb", "0xc", "0xd", "0xA"],
+        "side": ["BUY", "SELL", "BUY", "SELL", "BUY"],
+        "outcome_index": [0, 0, 1, 1, 0],          # 0 = YES
+        "size": [10.0, 20.0, 30.0, 40.0, 5.0],
+        "price": [0.2, 0.3, 0.6, 0.7, 0.2],
+        "timestamp": [100, 101, 102, 103, 100],
+        "transaction_hash": ["0x1", "0x2", "0x3", "0x4", "0x1"],
+    })
+    t = to_trades(raw).sort_values(["block_number", "taker"]).reset_index(drop=True)
+    assert t["taker_side"].tolist() == [1, 1, -1, -1, 1]       # BUY YES, BUY YES, SELL YES, BUY NO, SELL NO
+    assert np.allclose(t["yes_price"], [0.2, 0.2, 0.3, 0.4, 0.3])
+    assert t["taker"].iloc[0] == "0xa"
+    assert t["block_number"].tolist() == [0, 0, 1, 2, 3]      # one id per transaction, in time order
+    assert np.allclose(t["taker_usd"], t["contracts"] * np.where(t["taker_side"] > 0, t["yes_price"],
+                                                                  1 - t["yes_price"]))
