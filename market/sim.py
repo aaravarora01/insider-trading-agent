@@ -12,9 +12,10 @@ for evaluation.
 Dynamics are in log-odds, x = logit(price). With s = +1 if YES wins and -1
 otherwise:
 
-    x' = x + impact * dq + news_weight * news + insider_drift * insider * s + noise
+    x' = x + impact * dq + news_weight * news + (insider_drift * insider + public_drift) * s + noise
     news  ~ N(news_mean * s, news_sd^2)
     noise ~ N(0, noise_sd^2)
+    public_drift = noise_sd^2 / 2
 
 Each step also reports the large trades placed by other participants (retail,
 the insider, copy-bots) with the wallet features behind them; see
@@ -22,8 +23,22 @@ the insider, copy-bots) with the wallet features behind them; see
 insider.
 
 An inactive insider becomes active with probability `onset_rate` per step and
-stays active. Setting news_weight = 2 * news_mean / news_sd^2 makes the price
-the exact posterior given public news, so news alone carries no edge.
+stays active.
+
+Efficient price. Without an insider the price is the exact posterior given all
+public information, so watching it carries no edge:
+
+- news_weight = 2 * news_mean / news_sd^2 makes each news term its own
+  log-likelihood ratio.
+- The noise term is public information the agent does not see (other news,
+  other traders' views), not pure noise. A log-odds move of N(c * s, sigma^2)
+  is its own log-likelihood ratio exactly when c = sigma^2 / 2, hence
+  `public_drift`. The filter's posterior over the outcome then equals the
+  price, step for step.
+
+Earlier versions made the noise pure noise (`efficient_price=False`). The
+price then wandered away from the posterior given news, and an agent that saw
+the news could profit from the gap even in markets without an insider.
 
 Accounting: buying a NO contract at YES price p costs 1 - p and pays
 1 - outcome, which is the same profit and loss as selling a YES contract at p.
@@ -69,6 +84,12 @@ class MarketParams:
     max_position: int = 6
     budget: float = 6.0          # starting cash; each contract pays 1
     initial_price_range: tuple[float, float] = (0.2, 0.8)
+    efficient_price: bool = True  # False: noise is pure noise (the old model)
+
+    @property
+    def public_drift(self) -> float:
+        """Drift toward the outcome that makes the noise term informative."""
+        return self.noise_sd ** 2 / 2 if self.efficient_price else 0.0
 
 
 class Action(IntEnum):
@@ -198,7 +219,7 @@ def step(state: MarketState, action: Action | Order, rng: np.random.Generator,
     log_odds = (state.log_odds
                 + params.impact * quantity
                 + params.news_weight * news
-                + params.insider_drift * insider * s
+                + (params.insider_drift * insider + params.public_drift) * s
                 + rng.normal(0.0, params.noise_sd))
     trades, types = sample_flow(state.outcome, insider, params.flow, rng)
     score = insider_score(flow_loglik(trades, params.flow))

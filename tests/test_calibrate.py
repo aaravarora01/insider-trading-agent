@@ -7,17 +7,20 @@ from market.flow import FlowParams
 from market.sim import Action, MarketParams
 from polymarket.calibrate import Market, price_dynamics
 
+# The news/noise split is identified from drift only when the noise carries no
+# drift (efficient_price=False); with an efficient price, drift is always half
+# the variance (test below).
 TRUE = MarketParams(horizon=200, onset_rate=0.0, news_mean=0.05, news_weight=0.10,
-                    noise_sd=0.10, initial_price_range=(0.3, 0.7),
+                    noise_sd=0.10, initial_price_range=(0.3, 0.7), efficient_price=False,
                     flow=FlowParams(retail_rate=0.0, copy_base_rate=0.0))
 
 
-def simulated_market(seed: int) -> Market:
+def simulated_market(seed: int, params: MarketParams = TRUE) -> Market:
     rng = np.random.default_rng(seed)
-    state, obs = sim.reset(TRUE, rng)
+    state, obs = sim.reset(params, rng)
     prices = [obs.price]
     while not obs.done:
-        state, obs, _ = sim.step(state, Action.HOLD, rng, TRUE)
+        state, obs, _ = sim.step(state, Action.HOLD, rng, params)
         prices.append(obs.price)
     hours = pd.DataFrame({"p": prices}, index=pd.date_range("2025-01-01", periods=len(prices),
                                                             freq="1h", tz="UTC"))
@@ -34,6 +37,13 @@ def test_price_dynamics_recovers_news_and_noise():
     assert est["news_weight"] == pytest.approx(TRUE.news_weight, rel=0.15)
     assert est["noise_sd"] == pytest.approx(TRUE.noise_sd, rel=0.15)
     assert abs(est["lag1_autocov"]) < 1e-3     # no bid-ask bounce in the simulator
+
+
+def test_efficient_price_drifts_by_half_its_variance():
+    from dataclasses import replace
+    efficient = replace(TRUE, efficient_price=True)
+    est = price_dynamics([simulated_market(s, efficient) for s in range(400)])
+    assert est["drift_toward_outcome"] == pytest.approx(est["permanent_var"] / 2, rel=0.15)
 
 
 def test_calibrated_params_load_and_run():

@@ -63,7 +63,7 @@ class QMDPSolver:
             if prob == 0.0:
                 continue
             mean = (self.grid + p.impact * quantity + p.news_weight * p.news_mean * s
-                    + p.insider_drift * next_insider * s)
+                    + (p.insider_drift * next_insider + p.public_drift) * s)
             points = mean[:, None] + self.step_sd * self.nodes[None, :]
             total += prob * np.interp(points, self.grid, value[outcome, next_insider, :, next_k]) @ self.weights
         return total

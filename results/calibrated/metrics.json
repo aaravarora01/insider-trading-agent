@@ -2,7 +2,7 @@
   "params": {
     "horizon": 72,
     "onset_rate": 0.009580852533173756,
-    "insider_drift": 0.02690245606457169,
+    "insider_drift": 0.02544378368126914,
     "news_mean": 0.01031840380635256,
     "news_sd": 1.0,
     "news_weight": 0.02063680761270512,
@@ -66,53 +66,74 @@
     "initial_price_range": [
       0.2,
       0.8
-    ]
+    ],
+    "efficient_price": true
   },
   "markets": 300,
   "trading": {
     "buy-and-hold": {
       "mean_return": -0.058215643029053535,
       "stderr_return": 0.11646720150020363,
+      "mean_return_insider": -0.15421336598612478,
+      "stderr_return_insider": 0.1658713186190968,
+      "mean_return_clean": 0.039070639967709854,
+      "stderr_return_clean": 0.1636757419886684,
       "sharpe": -0.028858611472528987,
       "adverse_selection_loss": 0.0,
       "trades_per_market": 1.0
     },
     "QMDP (insider-blind)": {
-      "mean_return": -0.485721158374964,
-      "stderr_return": 0.1455707907155391,
-      "sharpe": -0.19264252131931803,
-      "adverse_selection_loss": 1.547923314844159,
-      "trades_per_market": 11.583333333333334
+      "mean_return": -0.07153383289338931,
+      "stderr_return": 0.018066771759218066,
+      "mean_return_insider": -0.15433801666846786,
+      "stderr_return_insider": 0.03148203006358374,
+      "mean_return_clean": 0.012381816435717109,
+      "stderr_return_clean": 0.01466943578807248,
+      "sharpe": -0.22859688619297364,
+      "adverse_selection_loss": 0.287778626526222,
+      "trades_per_market": 4.42
     },
     "QMDP": {
-      "mean_return": 1.4084969352152321,
-      "stderr_return": 0.13870950294021325,
-      "sharpe": 0.5862583798961358,
-      "adverse_selection_loss": 0.17575716202390795,
-      "trades_per_market": 18.063333333333333
+      "mean_return": 1.2879491571026673,
+      "stderr_return": 0.11924222589117577,
+      "mean_return_insider": 2.4258487941846356,
+      "stderr_return_insider": 0.0861526436039255,
+      "mean_return_clean": 0.1347756993887257,
+      "stderr_return_clean": 0.17989416495993585,
+      "sharpe": 0.6236027439091982,
+      "adverse_selection_loss": 0.11881037149413146,
+      "trades_per_market": 18.22
     },
     "QMDP (particle filter)": {
-      "mean_return": 1.3813758696916199,
-      "stderr_return": 0.14090487826663994,
-      "sharpe": 0.5660114397950775,
-      "adverse_selection_loss": 0.17561501482102387,
-      "trades_per_market": 18.123333333333335
+      "mean_return": 1.255139229012954,
+      "stderr_return": 0.13227859673872805,
+      "mean_return_insider": 2.327064125449557,
+      "stderr_return_insider": 0.10185076327863077,
+      "mean_return_clean": 0.16882607893290627,
+      "stderr_return_clean": 0.2113719813867082,
+      "sharpe": 0.5478248103677732,
+      "adverse_selection_loss": 0.146701154702038,
+      "trades_per_market": 18.13
     },
     "oracle": {
-      "mean_return": 2.688161635944472,
-      "stderr_return": 0.06250094249202824,
-      "sharpe": 2.4831799045841887,
+      "mean_return": 2.6468229732202904,
+      "stderr_return": 0.056819434353778654,
+      "mean_return_insider": 2.6524748882790097,
+      "stderr_return_insider": 0.07807563818258129,
+      "mean_return_clean": 2.6410951935299107,
+      "stderr_return_clean": 0.08288952668383326,
+      "sharpe": 2.6894740742599357,
       "adverse_selection_loss": 0.0,
-      "trades_per_market": 7.12
+      "trades_per_market": 2.38
     }
   },
   "detection": {
     "QMDP": {
       "markets_with_insider": 151,
-      "detected_share": 0.9470198675496688,
+      "detected_share": 0.9536423841059603,
       "median_delay_steps": 2.0,
-      "median_lead_steps": 43.0,
-      "false_positive_rate_markets": 0.11409395973154363,
+      "median_lead_steps": 42.5,
+      "false_positive_rate_markets": 0.12080536912751678,
       "false_positive_rate_steps": 0.004316638100679236
     },
     "QMDP (particle filter)": {
@@ -120,8 +141,8 @@
       "detected_share": 0.9536423841059603,
       "median_delay_steps": 2.0,
       "median_lead_steps": 42.5,
-      "false_positive_rate_markets": 0.12080536912751678,
-      "false_positive_rate_steps": 0.0042531581286104235
+      "false_positive_rate_markets": 0.11409395973154363,
+      "false_positive_rate_steps": 0.004126198184472799
     }
   }
 }

@@ -51,3 +51,28 @@ def test_buy_and_hold_spends_a_fraction_of_the_budget():
     assert policy.act() == Action.HOLD
     policy.reset(sim.Observation(t=0, price=0.2, news=0.0, score=0.0, executed=0, done=False))
     assert policy.act() == sim.Order(-6)       # 5 / 0.80 -> 6 NO contracts
+
+
+def test_price_is_the_posterior_without_insiders():
+    """Efficient price: with no insiders, the filter's P(YES) is the price itself."""
+    params = MarketParams(onset_rate=0.0)
+    rng = np.random.default_rng(4)
+    for _ in range(5):
+        state, obs = sim.reset(params, rng)
+        f = BeliefFilter(params, model_insiders=False)
+        f.reset(obs)
+        while not obs.done:
+            state, obs, _ = sim.step(state, Action.HOLD, rng, params)
+            f.update(obs)
+            assert abs(f.prob_yes - obs.price) < 1e-9
+
+
+def test_no_edge_in_insider_free_markets():
+    """An agent that only watches news and prices cannot beat an efficient price."""
+    from agent.policies import QMDPPolicy
+    from agent.qmdp import QMDPSolver
+    from experiments.evaluate import run_episode
+    params = MarketParams(onset_rate=0.0)
+    policy = QMDPPolicy(params, QMDPSolver(params, model_insiders=False), model_insiders=False)
+    returns = np.array([run_episode(policy, params, seed).reward for seed in range(200)])
+    assert returns.mean() < 2 * returns.std(ddof=1) / np.sqrt(len(returns))

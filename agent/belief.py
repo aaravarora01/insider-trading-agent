@@ -35,15 +35,16 @@ def observation_loglik(obs: Observation, prev_log_odds: float, params: MarketPar
     """log P(obs | outcome, insider) as a 2x2 array [outcome, insider].
 
     The price move not explained by our own trade or the news is the insider's
-    drift plus noise; the news and the other participants' trades are scored
-    directly.
+    drift plus the market's other public information (`public_drift` plus
+    noise); the news and the other participants' trades are scored directly.
     """
     p = params
     unexplained = (float(logit(obs.price)) - prev_log_odds
                    - p.impact * obs.executed
                    - p.news_weight * obs.news)
     return (normal_logpdf(obs.news, p.news_mean * SIGN, p.news_sd)
-            + normal_logpdf(unexplained, p.insider_drift * ACTIVE * SIGN, p.noise_sd)
+            + normal_logpdf(unexplained, (p.insider_drift * ACTIVE + p.public_drift) * SIGN,
+                            p.noise_sd)
             + flow_loglik(obs, p))
 
 

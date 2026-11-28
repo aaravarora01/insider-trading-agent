@@ -9,12 +9,13 @@
     "horizon_hours": 72,
     "insider_share": 0.5,
     "copy_share": 0.14285714285714285,
-    "wallet_features": "only trade size is calibrated; age, funding, category and longshot record keep their placeholder values until task 4"
+    "wallet_features": "trade sizes here; the full wallet-feature profiles are in market/wallet_profiles.json (polymarket.observation)",
+    "efficient_price": "noise is public information: quiet-hour drift is news drift + noise_sd^2 / 2"
   },
   "params": {
     "horizon": 72,
     "onset_rate": 0.009580852533173756,
-    "insider_drift": 0.02690245606457169,
+    "insider_drift": 0.02544378368126914,
     "news_mean": 0.01031840380635256,
     "news_sd": 1.0,
     "news_weight": 0.02063680761270512,
@@ -110,7 +111,9 @@
       "permanent_var": 0.003343222595048904,
       "news_mean": 0.01031840380635256,
       "news_weight": 0.02063680761270512,
-      "noise_sd": 0.05401245010740672
+      "noise_sd": 0.05401245010740672,
+      "efficient_drift": 0.001671611297524452,
+      "efficient_drift_z": 2.1875059149506324
     },
     "impact": {
       "per_contract_by_market": {
@@ -309,8 +312,8 @@
           "activity_ratio": 6.947826086956521
         }
       ],
-      "insider_drift": 0.02690245606457169,
-      "insider_drift_pooled": 0.031282113187585864,
+      "insider_drift": 0.02544378368126914,
+      "insider_drift_pooled": 0.029823440804283313,
       "insider_rate": 0.7929292929292929,
       "copy_follow_rate": 0.29090909090909123,
       "insider_size": {

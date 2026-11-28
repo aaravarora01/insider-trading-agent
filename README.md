@@ -100,6 +100,14 @@ markets.
   The default, `market.flow.flow_loglik`, is exact for the simulator.
 - Large trades are a sample of the flow, not an extra price driver: the price
   equation is unchanged, and `insider_drift` is the net impact of informed flow.
+- Efficient price (`MarketParams.efficient_price`, default on): the price noise stands
+  for public information the agent does not see, so it drifts toward the outcome by
+  `noise_sd^2 / 2` per step. Without an insider the price is then the exact posterior
+  and the filter's P(YES) equals it, so there is no edge from watching prices or news.
+  With pure noise (`efficient_price=False`, the model before this change; also
+  `--random-walk-noise` in `experiments.evaluate`), the price wandered away from the
+  posterior given news and both QMDP agents earned +0.42 per calibrated market with no
+  insider present, an artifact of the simulator.
 - Fills happen at the post-impact price. Filling at the pre-impact price lets a
   policy profit from its own impact.
 - The filters and QMDP use the stub's dynamics. If the simulator's dynamics change,
@@ -126,16 +134,16 @@ markets.
 
 ## Current results (toy simulator, uncalibrated, 1000 markets)
 
-| Policy | Mean return ($) | Sharpe | Adverse-selection loss | Trades |
-|---|---|---|---|---|
-| buy-and-hold | -0.12 ± 0.06 | -0.06 | 0.00 | 1.0 |
-| QMDP, insider-blind | -0.22 ± 0.06 | -0.12 | 0.73 | 12.9 |
-| QMDP | +1.06 ± 0.06 | 0.60 | 0.12 | 14.8 |
-| QMDP, particle filter (2000) | +1.05 ± 0.06 | 0.59 | 0.11 | 14.9 |
-| oracle | +2.51 ± 0.03 | 2.55 | 0.00 | 8.4 |
+| Policy | Mean return ($) | Sharpe | Adverse-sel. loss | Trades | Insider markets (625) | No insider (375) |
+|---|---|---|---|---|---|---|
+| buy-and-hold | -0.12 ± 0.06 | -0.06 | 0.00 | 1.0 | -0.19 ± 0.08 | +0.01 ± 0.10 |
+| QMDP, insider-blind | +0.06 ± 0.01 | 0.25 | 0.04 | 7.6 | +0.09 ± 0.01 | +0.00 ± 0.01 |
+| QMDP | +0.77 ± 0.04 | 0.60 | 0.05 | 13.7 | +1.20 ± 0.05 | +0.05 ± 0.06 |
+| QMDP, particle filter (2000) | +0.78 ± 0.04 | 0.61 | 0.06 | 13.8 | +1.21 ± 0.05 | +0.05 ± 0.06 |
+| oracle | +2.50 ± 0.03 | 2.56 | 0.00 | 5.6 | +2.54 ± 0.04 | +2.44 ± 0.05 |
 
 The insider-aware filter flags 96% of insiders, with a median delay of 2 steps
-and 28 steps of lead before resolution. 31% of insider-free markets are
+and 28 steps of lead before resolution. 29% of insider-free markets are
 flagged at least once (1.3% of steps) at a 0.5 threshold. The particle filter's
 detection numbers match to within a percentage point.
 
@@ -151,11 +159,16 @@ one.
 One step is one hour, one simulator contract is 1,000 real contracts, and a large trade is
 a taker order of at least 2,000 contracts. The method is in the module docstring.
 
+Efficient-price check: an efficient price must drift toward the outcome by half its
+variance. Quiet hours imply 0.0017 / hour; we measure 0.0002 ± 0.0007, 2.2 standard
+errors lower. We match the variance and accept the implied drift (`efficient_drift` in
+calibrated.json).
+
 | Parameter | Value | From |
 |---|---|---|
 | `noise_sd` | 0.054 / hour | quiet-hour log-odds variance, Roll-corrected, minus the news share |
 | `news_mean`, `news_weight` | 0.010, 0.021 | drift toward the outcome in quiet hours (0.0002 ± 0.0007 / hour: not significant; `news_mean` < 0.028 at 95%) |
-| `insider_drift` | 0.027 / hour | median over 8 incidents of drift from first flagged fill to reveal |
+| `insider_drift` | 0.025 / hour | median over 8 incidents of drift from first flagged fill to reveal, minus the quiet-hour drift |
 | `impact` | 0.00065 / sim contract | median OLS slope of hourly log-odds on net taker flow |
 | uninformed large orders | 3.3 / hour | median over markets, last 72 h before the market's end |
 | `insider_rate` | 0.79 / hour | flagged-wallet large orders on the winning side in the window |
@@ -218,18 +231,22 @@ iterated and it put 2.6-4x too many orders in the insider type.
 
 ## Calibrated results (300 markets, fitted wallet profiles)
 
-| Policy | Mean return ($) | Sharpe | Adverse-selection loss | Trades |
-|---|---|---|---|---|
-| buy-and-hold | -0.06 ± 0.12 | -0.03 | 0.00 | 1.0 |
-| QMDP, insider-blind | -0.49 ± 0.15 | -0.19 | 1.55 | 11.6 |
-| QMDP | +1.41 ± 0.14 | 0.59 | 0.18 | 18.1 |
-| QMDP, particle filter (2000) | +1.38 ± 0.14 | 0.57 | 0.18 | 18.1 |
-| oracle | +2.69 ± 0.06 | 2.48 | 0.00 | 7.1 |
+| Policy | Mean return ($) | Sharpe | Adverse-sel. loss | Trades | Insider markets (151) | No insider (149) |
+|---|---|---|---|---|---|---|
+| buy-and-hold | -0.06 ± 0.12 | -0.03 | 0.00 | 1.0 | -0.15 ± 0.17 | +0.04 ± 0.16 |
+| QMDP, insider-blind | -0.07 ± 0.02 | -0.23 | 0.29 | 4.4 | -0.15 ± 0.03 | +0.01 ± 0.01 |
+| QMDP | +1.29 ± 0.12 | 0.62 | 0.12 | 18.2 | +2.43 ± 0.09 | +0.13 ± 0.18 |
+| QMDP, particle filter (2000) | +1.26 ± 0.13 | 0.55 | 0.15 | 18.1 | +2.33 ± 0.10 | +0.17 ± 0.21 |
+| oracle | +2.65 ± 0.06 | 2.69 | 0.00 | 2.4 | +2.65 ± 0.08 | +2.64 ± 0.08 |
 
-The filter flags 95% of insiders with a median delay of 2 hours and 43 hours of lead;
-11% of insider-free markets are flagged at least once (0.4% of hours); the particle
-filter gives 95% and 12%. With trade size as
-the only wallet feature, false positives rise to 29% and the delay to 5 hours.
+Nothing earns a significant return in markets without an insider, as it should with an
+efficient price. In insider markets the insider-aware agent makes +2.43, 92% of the
+oracle; the blind agent loses a little by trading against the insider's push.
+
+The filter flags 95% of insiders with a median delay of 2 hours and 42.5 hours of lead;
+12% of insider-free markets are flagged at least once (0.4% of hours); the particle
+filter gives 95% and 11%. With trade size as the only wallet feature (measured before
+the efficient-price change), false positives rose to 29% and the delay to 5 hours.
 
 Caveats: the insider profile rests on 19 wallets from incidents notable enough to be
 reported; one wallet's orders are treated as independent trades, so replaying real

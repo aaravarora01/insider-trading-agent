@@ -1,5 +1,10 @@
 # Status update: notes and numbers
 
+> **Superseded numbers.** These notes were written for the status update, before the
+> efficient-price fix to the simulator (step 1 of the remaining work). That fix removes
+> the +0.42 spurious edge in insider-free markets described in section 6. Current
+> numbers are in the README and in `results/*/summary.txt`.
+
 Raw material for the status update (task 10). Every number below comes from the code
 at commit 788e58f plus the plot changes committed with this file. Rerun with:
 

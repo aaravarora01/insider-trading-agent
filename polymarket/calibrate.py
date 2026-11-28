@@ -15,6 +15,13 @@ bid-ask bounce), and get
 
     news_mean = sqrt(d / 2),   news_weight = 2 * news_mean,   noise_sd^2 = V - 2d.
 
+The simulator treats the noise as public information too (efficient price),
+which adds noise_sd^2 / 2 of drift: simulated quiet hours drift by
+d + noise_sd^2 / 2 (`efficient_drift`). An efficient price must drift by half
+its variance, V / 2; the measured d is lower (see `efficient_drift_z`). We
+match the variance, which is measured precisely, and accept the drift it
+implies.
+
 Insider. In each incident market the insider window runs from the hour of the
 first fill by a flagged wallet (label other than "weak") on the winning side
 to the public reveal: the earlier of the documented announcement time in
@@ -22,7 +29,8 @@ to the public reveal: the earlier of the documented announcement time in
 winning side. Leaks move prices a lot but rarely to 0.95, and once the price
 is there the outcome is public in effect (in three incidents it got there
 hours before the documented announcement). insider_drift is
-the median over incidents of (drift toward the outcome in the window) - d.
+the median over incidents of (drift toward the outcome in the window) minus
+the simulator's quiet-hour drift, d + noise_sd^2 / 2.
 
 Impact. OLS of hourly dx on net taker flow (YES contracts) in quiet hours,
 per market; we keep the median slope.
@@ -188,11 +196,13 @@ def price_dynamics(markets: list[Market]) -> dict:
     bounce = float(lag.mean())
     permanent_var = total_var + 2 * min(bounce, 0.0)
     news_mean = math.sqrt(max(d, 0.0) / 2)
-    noise_var = permanent_var - 4 * news_mean ** 2
+    noise_var = max(permanent_var - 4 * news_mean ** 2, 0.0)
+    stderr = float(drift.std(ddof=1) / math.sqrt(len(drift)))
+    efficient_drift = d + noise_var / 2
     return {
         "quiet_hours": int(len(dxs)),
         "drift_toward_outcome": d,
-        "drift_stderr": float(drift.std(ddof=1) / math.sqrt(len(drift))),
+        "drift_stderr": stderr,
         "news_mean_95_upper": math.sqrt(max(d + 1.96 * drift.std(ddof=1) / math.sqrt(len(drift)),
                                             0.0) / 2),
         "total_var": total_var,
@@ -200,7 +210,9 @@ def price_dynamics(markets: list[Market]) -> dict:
         "permanent_var": permanent_var,
         "news_mean": news_mean,
         "news_weight": 2 * news_mean,
-        "noise_sd": math.sqrt(max(noise_var, 0.0)),
+        "noise_sd": math.sqrt(noise_var),
+        "efficient_drift": efficient_drift,
+        "efficient_drift_z": (efficient_drift - d) / stderr,
     }
 
 
@@ -342,15 +354,17 @@ def calibrate(out_dir: Path = OUT_DIR) -> dict:
         "impact": impact(markets),
         "uninformed_flow": uninformed_flow(markets),
     }
-    est["insider"] = insider_flow(markets, flagged, est["price"]["drift_toward_outcome"])
+    est["insider"] = insider_flow(markets, flagged, est["price"]["efficient_drift"])
     return {
         "source": "SII-WANGZJ/Polymarket_data; see polymarket/calibrate.py",
         "units": {"step": "1 hour", "contract_size": CONTRACT_SIZE,
                   "large_trade_contracts": LARGE_CONTRACTS},
         "design_choices": {
             "horizon_hours": HORIZON, "insider_share": INSIDER_SHARE, "copy_share": COPY_SHARE,
-            "wallet_features": "only trade size is calibrated; age, funding, category and "
-                               "longshot record keep their placeholder values until task 4",
+            "wallet_features": "trade sizes here; the full wallet-feature profiles are in "
+                               "market/wallet_profiles.json (polymarket.observation)",
+            "efficient_price": "noise is public information: quiet-hour drift is "
+                               "news drift + noise_sd^2 / 2",
         },
         "params": to_params(est),
         "estimates": est,

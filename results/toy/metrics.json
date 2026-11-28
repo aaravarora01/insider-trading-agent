@@ -66,62 +66,83 @@
     "initial_price_range": [
       0.2,
       0.8
-    ]
+    ],
+    "efficient_price": true
   },
   "markets": 1000,
   "trading": {
     "buy-and-hold": {
       "mean_return": -0.11516537614904582,
       "stderr_return": 0.06402128039619429,
+      "mean_return_insider": -0.18994644860238646,
+      "stderr_return_insider": 0.08123350836707553,
+      "mean_return_clean": 0.00946974460652197,
+      "stderr_return_clean": 0.10382148903627905,
       "sharpe": -0.05688497542805543,
       "adverse_selection_loss": 0.0,
       "trades_per_market": 1.0
     },
     "QMDP (insider-blind)": {
-      "mean_return": -0.2160939587326754,
-      "stderr_return": 0.058567885926726224,
-      "sharpe": -0.11667641530592708,
-      "adverse_selection_loss": 0.7302657521695435,
-      "trades_per_market": 12.92
+      "mean_return": 0.06020216078526237,
+      "stderr_return": 0.007568867972394134,
+      "mean_return_insider": 0.09444756103107081,
+      "stderr_return_insider": 0.00911840182559591,
+      "mean_return_clean": 0.0031264937089149373,
+      "stderr_return_clean": 0.012763932958312383,
+      "sharpe": 0.25152499533544065,
+      "adverse_selection_loss": 0.03831823177856958,
+      "trades_per_market": 7.558
     },
     "QMDP": {
-      "mean_return": 1.0592738411318838,
-      "stderr_return": 0.05553529858173014,
-      "sharpe": 0.6031691715643511,
-      "adverse_selection_loss": 0.119170615507196,
-      "trades_per_market": 14.835
+      "mean_return": 0.7690581757599614,
+      "stderr_return": 0.0402069326174441,
+      "mean_return_insider": 1.2010411720332916,
+      "stderr_return_insider": 0.045919172924962524,
+      "mean_return_clean": 0.04908651530441092,
+      "stderr_return_clean": 0.05860060566409,
+      "sharpe": 0.6048647161709723,
+      "adverse_selection_loss": 0.05483183364077456,
+      "trades_per_market": 13.726
     },
     "QMDP (particle filter)": {
-      "mean_return": 1.051106141185354,
-      "stderr_return": 0.05593006377237039,
-      "sharpe": 0.5942938814202186,
-      "adverse_selection_loss": 0.11085128555691887,
-      "trades_per_market": 14.855
+      "mean_return": 0.7769363562310948,
+      "stderr_return": 0.04052141241483851,
+      "mean_return_insider": 1.210530556244317,
+      "stderr_return_insider": 0.04547643746526271,
+      "mean_return_clean": 0.05427935620905779,
+      "stderr_return_clean": 0.06091644218700517,
+      "sharpe": 0.6063185699278651,
+      "adverse_selection_loss": 0.05613917269073969,
+      "trades_per_market": 13.789
     },
     "oracle": {
-      "mean_return": 2.5125144422080186,
-      "stderr_return": 0.03121275287030024,
-      "sharpe": 2.545519879153295,
-      "adverse_selection_loss": 0.0019138298660910478,
-      "trades_per_market": 8.431
+      "mean_return": 2.504329250662688,
+      "stderr_return": 0.03093724328693867,
+      "mean_return_insider": 2.5424298245184622,
+      "stderr_return_insider": 0.04013928332624826,
+      "mean_return_clean": 2.4408282942363977,
+      "stderr_return_clean": 0.04816662112816553,
+      "sharpe": 2.559822272988461,
+      "adverse_selection_loss": 0.002209027107169099,
+      "trades_per_market": 5.63
     }
   },
   "detection": {
     "QMDP": {
       "markets_with_insider": 625,
-      "detected_share": 0.96,
+      "detected_share": 0.9632,
       "median_delay_steps": 2.0,
       "median_lead_steps": 28.0,
-      "false_positive_rate_markets": 0.30933333333333335,
-      "false_positive_rate_steps": 0.013489126112623498
+      "false_positive_rate_markets": 0.288,
+      "false_positive_rate_steps": 0.012510323310800478
     },
     "QMDP (particle filter)": {
       "markets_with_insider": 625,
-      "detected_share": 0.9584,
+      "detected_share": 0.9616,
       "median_delay_steps": 2.0,
       "median_lead_steps": 28.0,
-      "false_positive_rate_markets": 0.30666666666666664,
-      "false_positive_rate_steps": 0.013672651637965313
+      "false_positive_rate_markets": 0.296,
+      "false_positive_rate_steps": 0.012816199186370171
     }
   }
 }
