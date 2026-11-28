@@ -6,6 +6,13 @@ proof of insider trading.
 IDs are `markets.parquet` ids (= `trades.market_id`). `reveal_utc` is when the
 outcome was announced, where news coverage documents it. Calibration takes the
 earlier of this and the first hour the price reaches 0.95.
+
+`SCHEDULED_CLOSE` is the time the replay agent's clock counts down to
+(`polymarket.replay`). It must be knowable before the market opens: the
+deadline in the question (end of that day, US Eastern time) or a published
+schedule, never the reveal. Markets not listed use the dataset's `end_date`,
+which is sometimes wrong ("US strikes Iran by February 28?" has an `end_date`
+of January 30), so every market whose question names a deadline is listed.
 """
 
 MARKETS = [
@@ -51,3 +58,16 @@ MARKETS = [
              "ceasefire announcement.",
      "reveal_utc": "2026-04-07T22:32Z", "reveal_note": "Per Cointelegraph, Apr 8, 2026."},
 ]
+
+# market id -> (scheduled close, where it comes from). See the module docstring.
+SCHEDULED_CLOSE = {
+    "538932": ("2025-11-05T02:00Z", "polls close 21:00 ET on election day, Nov 4"),
+    "570361": ("2025-12-10T19:00Z", "FOMC statement at 14:00 ET, Dec 10"),
+    "1269423": ("2026-02-08T23:30Z", "kickoff 18:30 ET Feb 8; in-game hours are past the close"),
+    "916440": ("2026-02-01T05:00Z", "question deadline: end of Jan 31 ET"),
+    "560868": ("2025-10-10T09:00Z", "announcement scheduled for 11:00 CEST, Oct 10"),
+    "532742": ("2025-07-01T04:00Z", "question deadline: before July (end of June 30 ET)"),
+    "554010": ("2025-06-22T04:00Z", "question deadline: end of Saturday, June 21 ET"),
+    "1198423": ("2026-03-01T05:00Z", "question deadline: end of Feb 28 ET"),
+    "1706788": ("2026-04-08T04:00Z", "question deadline: end of April 7 ET"),
+}
