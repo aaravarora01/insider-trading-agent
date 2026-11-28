@@ -31,7 +31,10 @@ polymarket/history.py  each large trader's history across all markets (11 GB sca
 polymarket/categories.py  market categories from keyword rules
 polymarket/observation.py  fits P(wallet features | trader type); writes market/wallet_profiles.json
 polymarket/flagged_wallets.csv  publicly flagged wallets with sources (weak insider labels)
+polymarket/replay.py   real trades -> hourly observations for the agent; activity clock
+                       (writes market/flow_clock.json); leakage rules in its docstring
 experiments/evaluate.py  runs all policies on the same markets, prints metrics, writes plots
+experiments/replay.py  replays the 8 incidents and 3 control markets (results/replay/)
 results/               evaluation outputs (figures, metrics.json, summary.txt) and
                        status_update_notes.md: numbers, figures and caveats for the status update
 tests/                 accounting, budget, filter calibration, particle vs exact filter, solver checks
@@ -252,3 +255,74 @@ Caveats: the insider profile rests on 19 wallets from incidents notable enough t
 reported; one wallet's orders are treated as independent trades, so replaying real
 markets will overcount repeat orders; and the uninformed rate should vary with time to
 resolution before replay.
+
+## Real-trade replay
+
+```
+python -m polymarket.replay     # fits the activity clock -> market/flow_clock.json
+python -m experiments.replay    # -> results/replay/{summary.txt, metrics.json, incidents.png}
+```
+
+The frozen agent (exact filter or particle filter, QMDP) is run hour by hour on the real
+trades of the 8 incidents and 3 control markets (Mamdani, December Fed cut, Super Bowl),
+over the last 24, 72 and 168 hours before the reveal. `polymarket/replay.py` turns trades
+into observations: the hourly last price, and every taker order of at least
+LARGE_CONTRACTS with point-in-time wallet features (history before the order, longshot
+record only from markets already resolved). A wallet's repeat orders on the same side in
+the same hour are merged. News is off (its variance goes into the price noise). Our trades
+fill at the observed price plus our impact and do not move later prices; positions settle
+at the outcome at the reveal.
+
+Real large-order activity is burstier than the simulator's Poisson flow, so three changes
+were needed before the filter stopped flagging insider-free markets:
+- the uninformed rate is a point-in-time level (trailing 168 h, shrunk to the calibrated
+  rate) times a clock multiplier by hours to the scheduled close (x0.04 a month out, x1 at
+  3-7 days, x2.7 at 1-3 days, x4.5 in the last day);
+- the flow likelihood is conditioned on the hour's order count, so only the side and
+  wallet mix is scored, and retail's fresh-wallet share is the market's trailing share;
+- the flow evidence is tempered: each order's wallet-feature log-likelihood ratio is
+  capped at 1 and the hour's flow log-likelihood is weighted by 0.25. The setting is the
+  least tempering under which no control is flagged in more than 5% of its last 168 h.
+
+Leakage rules (enforced in `polymarket/replay.py`, listed in its docstring): the clock
+counts down to the scheduled close (`SCHEDULED_CLOSE` in `polymarket/selection.py`), never
+the reveal; observations before the reveal do not depend on it (tested); the outcome is
+used only to settle; wallet profiles, the insider drift and rates and the clock are refit
+without the replayed market; the threshold stays at 0.5; tempering is chosen on the
+controls. Not held out: the base parameters were fitted on pre-onset hours of all markets,
+and the design above was settled while looking at these markets.
+
+Detection, exact filter, last 168 h (flag: P(insider) > 0.5):
+
+| Incident | Onset to reveal | Pre-onset hours | Flagged pre-onset | Onset to first flag | Flag to reveal |
+|---|---|---|---|---|---|
+| 916440 Maduro out by Jan 31 | 78 h | 90 | 2% | 7 h | 71 h |
+| 560868 Machado Nobel | 10 h | 158 | 5% | 0 h | 10 h |
+| 532742 Israel strikes Iran | 33 h | 135 | 0% | 5 h | 28 h |
+| 554010 US strikes Iran (June) | 9 h | 37 | 97% | 0 h | 9 h |
+| 635246 d4vd top search | 133 h | 35 | 0% | 34 h | 99 h |
+| 1198423 US strikes Iran by Feb 28 | 57 h | 111 | 13% | 0 h | 57 h |
+| 1419011 Axiom accused | 59 h | 9 | 78% | 0 h | 59 h |
+| 1706788 US-Iran ceasefire | 12 h | 156 | 54% | 0 h | 12 h |
+
+Controls are flagged in 0%, 1% and 1% of their last 168 hours, but they chose the
+tempering, so that is not an out-of-sample false-alarm rate. Every incident is flagged
+after its onset, but four are already flagged before it (13-97% of pre-onset hours), so a
+0 h delay there means nothing. Clean early flags with almost no pre-onset alarms: Maduro
+(7 h after onset, 71 h before the reveal), Israel (5 h, 28 h) and d4vd (34 h, 99 h). The
+particle filter gives the same picture.
+
+Returns are not evidence for the agent. All eight incidents resolved YES from low prices,
+so spending the budget on YES at the window start ("YES-ref") earns +5.47 on average over
+168 h, more than the insider-blind QMDP (+4.19), QMDP (+3.23) or QMDP with the particle
+filter (+1.72); buy-and-hold (NO when the price is below 0.5) loses 2.74. Far from the
+close QMDP's action values are nearly tied, and argmax buys cheap YES on differences of a
+tenth of a cent; requiring a $0.05 edge over holding, the blind agent never trades and the
+aware one trades only in Axiom (+1.83) and the Super Bowl control (-0.88). The insider-aware agents also sell YES after the
+onset in several incidents (adverse-selection loss up to 43 on Maduro and Axiom).
+
+Caveats: eight incidents and three controls are case studies; the incident labels are
+publicly flagged wallets; the module expects one row per fill with the taker's wallet
+and side (as in the Hugging Face data), so the step 6 Data API loader must map its trades
+onto that maker/taker convention before reusing it; and the held-out midterm and
+Jensen Huang test must use the frozen settings in `polymarket/replay.py` unchanged.

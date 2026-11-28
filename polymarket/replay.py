@@ -29,6 +29,27 @@ What the agent sees each hour (a `ReplayObservation`):
 - uninformed_rate: the expected number of uninformed large orders this hour,
   from a clock fitted on other markets times this market's own activity level
   (below).
+- retail_fresh: the share of this market's recent large orders from fresh
+  wallets, which replaces the retail profile's `fresh_prob`. Popular markets
+  draw new users (43% of large orders in the week before the Mamdani market
+  settled came from fresh wallets, against 10% across markets), and with a
+  fixed retail rate every one of them reads as insider evidence. Computed like
+  the activity level: the TRAILING_HOURS hours before t, shrunk toward the
+  fitted retail value with PRIOR_ORDERS pseudo-orders.
+- The flow likelihood is conditioned on the number of large orders
+  (`composition_loglik`): real activity is far burstier than Poisson, so the
+  count is dropped and only the side and wallet mix is scored.
+
+Tempering. Even so, the flow evidence on real markets is much stronger than
+the model can justify: in the Mamdani market, with no known insider, a steady
+trickle of insider-looking wallets (each up to e^10 times likelier under the
+insider profile, which rests on 19 wallets) kept P(insider) above 0.5 for 90%
+of the final week. Each order's wallet-feature log-likelihood ratio against
+retail is clipped to +-LLR_CAP and the hour's flow log-likelihood is
+multiplied by FLOW_WEIGHT (a power likelihood). Both are chosen on the three
+control markets only, never the incidents: `experiments.replay` takes the
+least tempering under which no control is flagged in more than 5% of its last
+168 hours.
 
 Uninformed activity. Large orders surge near resolution whether or not anyone
 is informed, so a constant rate would read the surge as an insider. The rate
@@ -69,12 +90,21 @@ Leakage rules:
    copy_follow_rate as medians over the other incidents, and fits the clock
    without the replayed market.
 5. Fixed threshold. Detection uses P(insider active) > 0.5, as in simulation.
+6. Tempering is chosen on the control markets only (LLR_CAP, FLOW_WEIGHT)
+   and frozen here; a held-out test must use the frozen values.
+
+What still saw the replayed market: the base MarketParams (noise, drift and
+uninformed size and rate) were fitted on quiet pre-onset hours of every
+market, incidents included (no labels, but the same trades); and the design
+of this module (count-conditioned likelihood, fresh-share recalibration,
+tempering) was settled while looking at these eleven markets. Only a market
+not used here (step 6) is a clean test.
 """
 from __future__ import annotations
 
 import json
 import math
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
@@ -84,10 +114,17 @@ import pandas as pd
 from market import flow as flowmod
 from market.flow import LargeTrade
 from market.sim import MarketParams, Observation
-from polymarket.calibrate import COPY_SHARE, LARGE_CONTRACTS, REVEAL_PRICE, taker_orders
+from polymarket.calibrate import LARGE_CONTRACTS, REVEAL_PRICE, taker_orders
 
 TRAILING_HOURS = 168
 PRIOR_HOURS = 24
+PRIOR_ORDERS = 50
+# Tempering of the flow evidence (see "Tempering" above), selected on the
+# control markets by `experiments.replay` and frozen here for later tests.
+LLR_CAP_FROZEN = 1.0       # cap on each order's wallet-feature log-likelihood ratio
+FLOW_WEIGHT_FROZEN = 0.25  # weight on the hour's flow log-likelihood
+LLR_CAP = LLR_CAP_FROZEN
+FLOW_WEIGHT = FLOW_WEIGHT_FROZEN
 PRICE_CLIP = (0.01, 0.99)
 # Hours to close; the first bin is "past the scheduled close".
 CLOCK_EDGES = (-math.inf, 0.0, 6.0, 24.0, 72.0, 168.0, 720.0, math.inf)
@@ -103,6 +140,7 @@ FeatureFn = Callable[[pd.DataFrame], pd.DataFrame]
 class ReplayObservation(Observation):
     hour: pd.Timestamp | None = None
     uninformed_rate: float = math.nan
+    retail_fresh: float = math.nan
 
 
 @dataclass
@@ -292,15 +330,78 @@ def uninformed_rates(market: ReplayMarket, clock: FlowClock, prior_rate: float) 
     return pd.Series(g * level, index=market.prices.index, name="uninformed_rate")
 
 
+def trailing_fresh_share(market: ReplayMarket, prior_prob: float) -> pd.Series:
+    """Share of large orders from fresh wallets over the past TRAILING_HOURS hours
+    (excluding the current hour), shrunk toward `prior_prob`."""
+    hours = market.orders["time"].dt.floor("1h")
+    fresh = market.orders["fresh"].astype(float).groupby(hours).sum()
+    fresh = fresh.reindex(market.prices.index, fill_value=0.0).to_numpy()
+    n = market.counts.to_numpy(dtype=float)
+    cf = np.concatenate([[0.0], np.cumsum(fresh)])
+    cn = np.concatenate([[0.0], np.cumsum(n)])
+    t = np.arange(len(n))
+    lo = np.maximum(t - TRAILING_HOURS, 0)
+    share = (cf[t] - cf[lo] + PRIOR_ORDERS * prior_prob) / (cn[t] - cn[lo] + PRIOR_ORDERS)
+    return pd.Series(np.clip(share, 0.01, 0.99), index=market.prices.index, name="retail_fresh")
+
+
+def market_context(market: ReplayMarket, clock: FlowClock, params: MarketParams) -> pd.DataFrame:
+    """Per hour, from past hours only: the uninformed rate and the retail fresh share."""
+    f = params.flow
+    return pd.concat([
+        uninformed_rates(market, clock, f.retail_rate + f.copy_base_rate),
+        trailing_fresh_share(market, f.profiles[flowmod.TraderType.RETAIL].fresh_prob),
+    ], axis=1)
+
+
 def clock_flow_loglik(obs: Observation, params: MarketParams) -> np.ndarray:
-    """`flow_loglik` for the filters: the step's uninformed rate replaces the
-    constant one, split between retail and copy-bots in the calibrated share."""
+    """`flow_loglik` for the filters on real data.
+
+    The step's uninformed rate replaces the constant one (split between retail
+    and copy-bots in the calibrated share), and the likelihood is conditioned
+    on the number of large orders: it scores which streams the orders came
+    from (side and wallet features), not how many there were. Real activity
+    is far burstier than Poisson (an hour with 30 large orders against an
+    expected 5 is common in busy markets), and under the Poisson count term
+    every such burst reads as an insider. Bursts of uninformed flow are
+    symmetric, so the composition still carries the insider's signal.
+    """
     rate = getattr(obs, "uninformed_rate", math.nan)
+    fresh = getattr(obs, "retail_fresh", math.nan)
     f = params.flow
     if np.isfinite(rate):
         share = f.copy_base_rate / max(f.retail_rate + f.copy_base_rate, 1e-12)
         f = replace(f, retail_rate=rate * (1 - share), copy_base_rate=rate * share)
-    return flowmod.flow_loglik(obs.trades, f)
+    if np.isfinite(fresh):
+        profiles = list(f.profiles)
+        retail = flowmod.TraderType.RETAIL
+        profiles[retail] = replace(profiles[retail], fresh_prob=float(fresh))
+        f = replace(f, profiles=tuple(profiles))
+    return FLOW_WEIGHT * composition_loglik(obs.trades, f)
+
+
+def composition_loglik(trades: tuple[LargeTrade, ...], flow: flowmod.FlowParams,
+                       cap: float | None = None) -> np.ndarray:
+    """log P(trades | their number, outcome, insider), indexed [outcome, insider].
+
+    Given N orders from independent Poisson streams, each order comes from
+    stream (type, side) with probability rate / total rate, independently.
+    `cap` clips each order's wallet-feature log-likelihood ratio against
+    retail (default LLR_CAP).
+    """
+    if not trades:
+        return np.zeros((2, 2))
+    cap = LLR_CAP if cap is None else cap
+    rates = np.array([[flowmod.flow_rates(y, bool(i), flow) for i in (0, 1)] for y in (0, 1)])
+    total = rates.sum(axis=(2, 3))                                                  # [y, i]
+    wallet = np.stack([flowmod.wallet_loglik(trades, prof) for prof in flow.profiles])
+    # Relative to retail (a common term that cancels across hypotheses), clipped.
+    wallet = np.clip(wallet - wallet[flowmod.TraderType.RETAIL], -cap, cap)
+    sides = np.array([flowmod.side_index(t.side) for t in trades])
+    with np.errstate(divide="ignore"):
+        log_rates = np.log(rates[..., sides])                                       # [y, i, k, j]
+    per_trade = np.logaddexp.reduce(log_rates + wallet, axis=2)                     # [y, i, j]
+    return per_trade.sum(axis=-1) - len(trades) * np.log(total)
 
 
 # ---------------------------------------------------------------- episodes
@@ -321,11 +422,16 @@ def agent_clock(market: ReplayMarket, index: pd.DatetimeIndex, horizon: int) -> 
     return np.clip(horizon - np.ceil(left), 0, horizon - 1).astype(int)
 
 
-def episode(market: ReplayMarket, window: int, rates: pd.Series, params: MarketParams
-            ) -> list[ReplayObservation]:
+def episode(market: ReplayMarket, window: int, context: pd.DataFrame | pd.Series,
+            params: MarketParams) -> list[ReplayObservation]:
     """Observations from `window` hours before the reveal to the hour before it.
 
-    Our own trades (`executed`) and cash are filled in by the runner."""
+    `context` is `market_context(...)` (or just the uninformed rates). Our own
+    trades (`executed`) and cash are filled in by the runner."""
+    if isinstance(context, pd.Series):
+        context = context.rename("uninformed_rate").to_frame()
+    if "retail_fresh" not in context:
+        context = context.assign(retail_fresh=math.nan)
     horizon = params.horizon
     end = market.reveal - pd.Timedelta(hours=1)
     start = max(market.reveal - pd.Timedelta(hours=window), market.prices.index[0])
@@ -339,14 +445,15 @@ def episode(market: ReplayMarket, window: int, rates: pd.Series, params: MarketP
     for k, hour in enumerate(index):
         rows = groups.get(hour)
         trades = () if (rows is None or k == 0) else to_large_trades(rows)
-        rate = float(rates.loc[hour])
+        rate = float(context.at[hour, "uninformed_rate"])
+        fresh = float(context.at[hour, "retail_fresh"])
         flow_ll = clock_flow_loglik(
             ReplayObservation(t=0, price=0.5, news=0.0, score=0.0, executed=0, done=False,
-                              trades=trades, uninformed_rate=rate), params)
+                              trades=trades, uninformed_rate=rate, retail_fresh=fresh), params)
         out.append(ReplayObservation(
             t=int(clock[k]), price=float(market.prices.loc[hour]), news=0.0,
             score=flowmod.insider_score(flow_ll), executed=0, done=k == len(index) - 1,
-            trades=trades, hour=hour, uninformed_rate=rate))
+            trades=trades, hour=hour, uninformed_rate=rate, retail_fresh=fresh))
     return out
 
 

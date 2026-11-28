@@ -26,8 +26,9 @@ def dummy_features(orders):
 
 def trades_frame(rows):
     """rows: (time, block, taker, side, yes_price, contracts)."""
-    return pd.DataFrame(rows, columns=["time", "block_number", "taker", "taker_side",
-                                       "yes_price", "contracts"])
+    df = pd.DataFrame(rows, columns=["time", "block_number", "taker", "taker_side",
+                                     "yes_price", "contracts"])
+    return df.assign(taker_usd=df["contracts"] * df["yes_price"])
 
 
 def simple_market(hours=48, reveal=40, close=60, price=0.4, orders_at=()):
@@ -113,7 +114,8 @@ def test_observations_before_the_reveal_do_not_depend_on_it():
         assert (x.hour, x.t, x.price, x.trades, x.uninformed_rate) == \
                (y.hour, y.t, y.price, y.trades, y.uninformed_rate)
     # The clock counts down to the scheduled close (hour 60), not the reveal.
-    assert [o.t for o in b[-3:]] == [72 - (60 - 42), 72 - (60 - 43), 72 - (60 - 44)]
+    # The hour starting at 42:00 ends at 43:00, 17 hours before the close.
+    assert [o.t for o in b[-3:]] == [72 - (60 - 43), 72 - (60 - 44), 72 - (60 - 45)]
 
 
 def test_clock_is_capped_far_from_close():
@@ -128,7 +130,7 @@ def test_flow_clock_recovers_a_known_shape():
     rng = np.random.default_rng(0)
     samples = []
     for level in (0.5, 2.0, 8.0):                          # markets of different activity
-        h = np.arange(1, 1000)[::-1].astype(float)
+        h = np.tile(np.arange(1, 1000)[::-1], 10).astype(float)
         g = np.array([next(v for (lo, hi), v in true.items() if lo <= x < hi) for x in h])
         samples.append(pd.DataFrame({"hours_to_close": h, "n": rng.poisson(level * g)}))
     clock = rp.fit_flow_clock(samples)
@@ -166,3 +168,35 @@ def test_news_channel_is_off_for_real_data():
     ll0 = observation_loglik(zero, 0.0, rp.filter_params(MarketParams()),
                              flow_loglik=lambda o, p: np.zeros((2, 2)))
     assert ll - ll.max() == pytest.approx(ll0 - ll0.max())
+
+
+def test_trailing_fresh_share_uses_past_orders_and_shrinks():
+    market = simple_market(orders_at=range(5, 25))       # every order is from a fresh wallet
+    share = rp.trailing_fresh_share(market, prior_prob=0.1)
+    assert share.loc[hour(5)] == pytest.approx(0.1)        # nothing before hour 5
+    assert share.loc[hour(25)] == pytest.approx((20 + 50 * 0.1) / (20 + 50))
+    assert share.is_monotonic_increasing
+
+
+def test_composition_ignores_how_many_balanced_orders_arrive():
+    from market.flow import FlowParams, LargeTrade
+    flow = FlowParams()
+    t = LargeTrade(1, 5000.0, False, 100.0, 0.3, 5, 0.2)
+    u = LargeTrade(-1, 5000.0, False, 100.0, 0.3, 5, 0.2)
+    one = rp.composition_loglik((t, u), flow, cap=math.inf)
+    ten = rp.composition_loglik((t, u) * 5, flow, cap=math.inf)
+    # Balanced flow: insider evidence does not grow with volume beyond 5x the pair.
+    assert (ten - ten[:, :1]) == pytest.approx(5 * (one - one[:, :1]))
+    assert np.all((one - one[:, :1])[:, 1] < 0)            # balanced flow argues against
+
+
+def test_llr_cap_bounds_each_order():
+    from market.flow import FlowParams, LargeTrade
+    flow = FlowParams()
+    loud = LargeTrade(1, 1e6, True, math.nan, math.nan, 0, math.nan)   # very insider-like
+    capped = rp.composition_loglik((loud,), flow, cap=1.0)
+    free = rp.composition_loglik((loud,), flow, cap=math.inf)
+    assert (capped[1, 1] - capped[1, 0]) < (free[1, 1] - free[1, 0])
+    bound = math.log(1 + (flow.insider_rate + flow.copy_follow_rate) * math.e
+                     / (flow.retail_rate / 2 + flow.copy_base_rate / 2))
+    assert capped[1, 1] - capped[1, 0] <= bound

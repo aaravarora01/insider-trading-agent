@@ -26,14 +26,25 @@ from agent.qmdp import QMDPSolver
 from experiments.evaluate import Episode, Trade, adverse_selection_loss
 from market.calibration import calibrated_params, load_report
 from market.flow import TraderType, WalletProfile
-from market.sim import MarketParams, executed_quantity, fill_price, logit, trade_cash
+from market.sim import (Action, MarketParams, Order, executed_quantity, fill_price, logit,
+                        trade_cash)
 from polymarket import replay as rp
 
 WINDOWS = (24, 72, 168)
 PRIMARY = 168
 THRESHOLD = 0.5
 PARTICLES = 2000
-POLICIES = ("buy-and-hold", "QMDP (insider-blind)", "QMDP", "QMDP (particle filter)")
+HOLD_MARGIN = 0.05
+POLICIES = ("buy-and-hold", "buy YES (reference)", "QMDP (insider-blind)", "QMDP",
+            "QMDP (particle filter)", "QMDP (insider-blind), hold margin", "QMDP, hold margin")
+SHORT = {"buy-and-hold": "B&H", "buy YES (reference)": "YES-ref",
+         "QMDP (insider-blind)": "blind", "QMDP": "QMDP", "QMDP (particle filter)": "QMDP-PF",
+         "QMDP (insider-blind), hold margin": "blind+m", "QMDP, hold margin": "QMDP+m"}
+# Tempering of the flow evidence, chosen on the control markets only: the
+# first setting (least tempering first) under which no control market is
+# flagged in more than CONTROL_MAX_FLAGGED of its hours.
+TEMPERING_GRID = [(cap, w) for w in (1.0, 0.5, 0.25, 0.1) for cap in (math.inf, 4.0, 2.0, 1.0)]
+CONTROL_MAX_FLAGGED = 0.05
 
 
 # ---------------------------------------------------------------- held-out model
@@ -95,15 +106,50 @@ class Run:
     beliefs: np.ndarray | None = None
 
 
+class MarginQMDP(QMDPPolicy):
+    """QMDP that trades only when the best action beats holding by `margin` ($).
+
+    Far from the close QMDP's action values are nearly tied (it assumes the
+    outcome is revealed next step, so trading now or later looks the same),
+    and plain argmax then trades on differences of a tenth of a cent. A
+    sensitivity check, not the frozen agent."""
+
+    margin = HOLD_MARGIN
+
+    def act(self) -> Action:
+        q = self.solver.q_values(self.obs.t, float(logit(self.obs.price)), self.position)
+        v = np.einsum("yi,yia->a", self.filter.belief, q)
+        best = int(np.argmax(v))
+        return Action(best) if v[best] - v[Action.HOLD] > self.margin else Action.HOLD
+
+
+class BuyYes(BuyAndHold):
+    """Reference only: spend the same budget on YES whatever the price. Every
+    incident resolved YES, so this shows how much the incident set rewards
+    simply backing YES."""
+
+    name = "buy YES (reference)"
+
+    def reset(self, obs) -> None:
+        self.order = Order(int(self.fraction * self.params.budget // obs.price))
+
+
 def make_policies(params: MarketParams, solvers: dict[bool, QMDPSolver]) -> list:
     agent_p, filter_p = rp.agent_params(params), rp.filter_params(params)
-    blind = QMDPPolicy(agent_p, solvers[False], model_insiders=False)
-    blind.filter = BeliefFilter(filter_p, model_insiders=False, flow_loglik=rp.clock_flow_loglik)
-    aware = QMDPPolicy(agent_p, solvers[True])
-    aware.filter = BeliefFilter(filter_p, flow_loglik=rp.clock_flow_loglik)
+
+    def exact(cls, aware, name):
+        pol = cls(agent_p, solvers[aware], model_insiders=aware)
+        pol.filter = BeliefFilter(filter_p, model_insiders=aware, flow_loglik=rp.clock_flow_loglik)
+        pol.name = name
+        return pol
+
     particle = QMDPPolicy(agent_p, solvers[True], particles=PARTICLES)
     particle.filter = ParticleFilter(filter_p, PARTICLES, flow_loglik=rp.clock_flow_loglik)
-    return [BuyAndHold(agent_p), blind, aware, particle]
+    return [BuyAndHold(agent_p), BuyYes(agent_p),
+            exact(QMDPPolicy, False, "QMDP (insider-blind)"), exact(QMDPPolicy, True, "QMDP"),
+            particle,
+            exact(MarginQMDP, False, "QMDP (insider-blind), hold margin"),
+            exact(MarginQMDP, True, "QMDP, hold margin")]
 
 
 def run_policy(policy, obs: list[rp.ReplayObservation], market: rp.ReplayMarket,
@@ -163,6 +209,37 @@ def adverse(run: Run, market: rp.ReplayMarket) -> float:
 
 # ---------------------------------------------------------------- main
 
+def control_flagged_share(market: rp.ReplayMarket, model: HeldOutModel) -> float:
+    """Share of the control's PRIMARY-window hours flagged by the exact filter."""
+    params = model.params(market.id)
+    context = rp.market_context(market, model.clock(market.id), params)
+    obs = rp.episode(market, PRIMARY, context, rp.agent_params(params))
+    f = BeliefFilter(rp.filter_params(params), flow_loglik=rp.clock_flow_loglik)
+    f.reset(obs[0])
+    prob = np.array([0.0] + [float(f.update(o)[:, 1].sum()) for o in obs[1:]])
+    return float((prob > THRESHOLD).mean())
+
+
+def select_tempering(markets: list[rp.ReplayMarket], model: HeldOutModel) -> dict:
+    """Pick the flow tempering on the control markets only (no incident is used)."""
+    controls = [m for m in markets if m.role != "incident"]
+    grid = []
+    chosen = None
+    for cap, weight in TEMPERING_GRID:
+        rp.LLR_CAP, rp.FLOW_WEIGHT = cap, weight
+        shares = {m.id: control_flagged_share(m, model) for m in controls}
+        grid.append({"llr_cap": cap, "flow_weight": weight, "control_flagged_share": shares})
+        if chosen is None and max(shares.values()) <= CONTROL_MAX_FLAGGED:
+            chosen = (cap, weight)
+            break
+    if chosen is None:
+        chosen = TEMPERING_GRID[-1]
+    rp.LLR_CAP, rp.FLOW_WEIGHT = chosen
+    return {"llr_cap": chosen[0], "flow_weight": chosen[1], "grid": grid,
+            "rule": f"first setting with every control flagged in at most "
+                    f"{CONTROL_MAX_FLAGGED:.0%} of its last {PRIMARY} h"}
+
+
 def replay_all(markets: list[rp.ReplayMarket], model: HeldOutModel) -> dict:
     results = {}
     for market in markets:
@@ -170,11 +247,10 @@ def replay_all(markets: list[rp.ReplayMarket], model: HeldOutModel) -> dict:
         agent_p = rp.agent_params(params)
         solvers = {aware: QMDPSolver(agent_p, model_insiders=aware) for aware in (False, True)}
         clock = model.clock(market.id)
-        prior = params.flow.retail_rate + params.flow.copy_base_rate
-        rates = rp.uninformed_rates(market, clock, prior)
+        context = rp.market_context(market, clock, params)
         per_window = {}
         for window in WINDOWS:
-            obs = rp.episode(market, window, rates, agent_p)
+            obs = rp.episode(market, window, context, agent_p)
             if len(obs) < 2:
                 continue
             hours = pd.DatetimeIndex([o.hour for o in obs])
@@ -189,7 +265,6 @@ def replay_all(markets: list[rp.ReplayMarket], model: HeldOutModel) -> dict:
                               for r in runs if r.beliefs is not None},
                 "_trace": {"hours": hours, "price": np.array([o.price for o in obs]),
                            "trades": np.array([len(o.trades) for o in obs]),
-                           "rate": np.array([o.uninformed_rate for o in obs]),
                            **{r.policy: r.beliefs[:, :, 1].sum(axis=1)
                               for r in runs if r.beliefs is not None}},
             }
@@ -197,9 +272,14 @@ def replay_all(markets: list[rp.ReplayMarket], model: HeldOutModel) -> dict:
             "role": market.role, "question": market.question, "outcome": market.outcome,
             "onset": None if market.onset is None else str(market.onset),
             "reveal": str(market.reveal), "scheduled_close": str(market.scheduled_close),
+            "price_at_window_start": {w: float(market.prices.loc[pd.Timestamp(d["start"])])
+                                      for w, d in per_window.items()},
             "insider_drift": params.insider_drift, "insider_rate": params.flow.insider_rate,
+            "copy_follow_rate": params.flow.copy_follow_rate,
             "clock_multiplier": [math.exp(v) for v in clock.log_multiplier],
-            "flagged_orders_observed": int(market.orders["wallet"].isin(
+            "large_orders_in_primary_window": int(per_window[PRIMARY]["_trace"]["trades"].sum())
+            if PRIMARY in per_window else 0,
+            "flagged_wallet_orders_observed": int(market.orders["wallet"].isin(
                 market.insider_wallets).sum()),
             "windows": per_window,
         }
@@ -210,53 +290,64 @@ def fmt(v, spec="+.2f"):
     return "—" if v is None or (isinstance(v, float) and math.isnan(v)) else format(v, spec)
 
 
-def summary(results: dict) -> str:
-    lines = []
-    short = {"buy-and-hold": "B&H", "QMDP (insider-blind)": "blind", "QMDP": "QMDP",
-             "QMDP (particle filter)": "QMDP-PF"}
-    lines.append(f"Detection, QMDP with the exact filter, last {PRIMARY} h before the reveal "
-                 f"(flag: P(insider) > {THRESHOLD})")
-    head = (f"{'market':<9}{'onset→reveal':>13}{'pre-onset h':>12}{'false alarm':>12}"
-            f"{'flagged pre':>12}{'onset→flag':>11}{'flag→reveal':>12}{'max P':>7}")
-    lines += [head, "-" * len(head)]
-    for mid, r in results.items():
-        w = r["windows"].get(PRIMARY)
-        if r["role"] != "incident" or w is None:
-            continue
-        d = w["detection"]["QMDP"]
-        span = (pd.Timestamp(r["reveal"]) - pd.Timestamp(r["onset"])) / pd.Timedelta(hours=1)
-        lines.append(f"{mid:<9}{span:>12.0f}h{d['pre_onset_hours']:>12}"
-                     f"{'yes' if d['pre_onset_flag'] else 'no':>12}"
-                     f"{fmt(d['pre_onset_flag_share'], '.0%'):>12}"
-                     f"{fmt(d['hours_onset_to_flag'], '.0f'):>11}"
-                     f"{fmt(d['hours_flag_to_reveal'], '.0f'):>12}{d['max_prob']:>7.2f}")
-    lines.append("")
-    lines.append(f"Controls (no insider), last {PRIMARY} h before the price reached 0.95")
-    for mid, r in results.items():
-        w = r["windows"].get(PRIMARY)
-        if r["role"] == "incident" or w is None:
-            continue
-        d = w["detection"]["QMDP"]
-        lines.append(f"  {mid:<9} {r['question'][:48]:<48} hours {d['hours']:>4}  "
-                     f"flagged {d['flagged_share']:.0%}  max P {d['max_prob']:.2f}")
-    for window in WINDOWS:
+def summary(results: dict, tempering: dict) -> str:
+    lines = [f"Flow tempering chosen on the 3 control markets: per-order LLR cap "
+             f"{tempering['llr_cap']}, flow weight {tempering['flow_weight']} "
+             f"({tempering['rule']}).", ""]
+    for name in ("QMDP", "QMDP (particle filter)"):
+        lines.append(f"Detection, {name}, last {PRIMARY} h before the reveal "
+                     f"(flag: P(insider) > {THRESHOLD})")
+        head = (f"{'market':<9}{'onset→reveal':>13}{'pre-onset h':>12}{'flag pre-onset':>15}"
+                f"{'share pre':>10}{'onset→flag':>11}{'flag→reveal':>12}")
+        lines += [head, "-" * len(head)]
+        for mid, r in results.items():
+            w = r["windows"].get(PRIMARY)
+            if r["role"] != "incident" or w is None:
+                continue
+            d = w["detection"][name]
+            span = (pd.Timestamp(r["reveal"]) - pd.Timestamp(r["onset"])) / pd.Timedelta(hours=1)
+            lines.append(f"{mid:<9}{span:>12.0f}h{d['pre_onset_hours']:>12}"
+                         f"{'yes' if d['pre_onset_flag'] else 'no':>15}"
+                         f"{fmt(d['pre_onset_flag_share'], '.0%'):>10}"
+                         f"{fmt(d['hours_onset_to_flag'], '.0f'):>11}"
+                         f"{fmt(d['hours_flag_to_reveal'], '.0f'):>12}")
+        lines.append(f"Controls (no insider; tuned on), last {PRIMARY} h before the price reached 0.95:")
+        for mid, r in results.items():
+            w = r["windows"].get(PRIMARY)
+            if r["role"] == "incident" or w is None:
+                continue
+            d = w["detection"][name]
+            lines.append(f"  {mid:<9} {r['question'][:46]:<46} flagged {d['flagged_share']:>4.0%} "
+                         f"of {d['hours']} h, max P {d['max_prob']:.2f}")
         lines.append("")
-        lines.append(f"Returns per market ($, 1 contract = 1,000 real), last {window} h before "
-                     f"the reveal  [adverse-selection loss]")
-        head = f"{'market':<9}{'role':<12}" + "".join(f"{short[p]:>16}" for p in POLICIES)
+    for window in WINDOWS:
+        lines.append(f"Returns per market ($; 1 contract = 1,000 real), last {window} h before "
+                     f"the reveal")
+        head = f"{'market':<9}{'p0':>6}" + "".join(f"{SHORT[p]:>9}" for p in POLICIES)
         lines += [head, "-" * len(head)]
         totals = {p: [] for p in POLICIES}
         for mid, r in results.items():
             w = r["windows"].get(window)
             if w is None:
                 continue
-            cells = ""
-            for p in POLICIES:
-                totals[p].append(w["returns"][p]) if r["role"] == "incident" else None
-                cells += f"{w['returns'][p]:>+9.2f} [{w['adverse_selection_loss'][p]:.2f}]"
-            lines.append(f"{mid:<9}{r['role']:<12}{cells}")
-        lines.append(f"{'incident mean':<21}" + "".join(
-            f"{np.mean(totals[p]):>+9.2f}{'':7}" for p in POLICIES))
+            if r["role"] == "incident":
+                for p in POLICIES:
+                    totals[p].append(w["returns"][p])
+            tag = mid if r["role"] == "incident" else f"{mid}*"
+            lines.append(f"{tag:<9}{r['price_at_window_start'][window]:>6.2f}"
+                         + "".join(f"{w['returns'][p]:>+9.2f}" for p in POLICIES))
+        lines.append(f"{'incidents':<15}" + "".join(f"{np.mean(totals[p]):>+9.2f}"
+                                                   for p in POLICIES))
+        lines.append("* control market")
+        lines.append("")
+    w = PRIMARY
+    lines.append(f"Adverse-selection loss, last {w} h (incidents)")
+    head = f"{'market':<9}" + "".join(f"{SHORT[p]:>9}" for p in POLICIES)
+    lines += [head, "-" * len(head)]
+    for mid, r in results.items():
+        if r["role"] == "incident" and w in r["windows"]:
+            lines.append(f"{mid:<9}" + "".join(
+                f"{r['windows'][w]['adverse_selection_loss'][p]:>9.2f}" for p in POLICIES))
     return "\n".join(lines)
 
 
@@ -311,17 +402,27 @@ def main() -> None:
 
     markets = rp.load_local_markets()
     model = HeldOutModel(markets)
+    tempering = select_tempering(markets, model)
+    if (tempering["llr_cap"], tempering["flow_weight"]) != (rp.LLR_CAP_FROZEN,
+                                                           rp.FLOW_WEIGHT_FROZEN):
+        print("note: the selected tempering differs from the frozen defaults in "
+              "polymarket/replay.py; update them before any held-out test")
     results = replay_all(markets, model)
 
     args.out.mkdir(parents=True, exist_ok=True)
-    text = summary(results)
+    text = summary(results, tempering)
     print(text)
     (args.out / "summary.txt").write_text(text + "\n")
     figure(results, args.out / "incidents.png")
     clean = {mid: {**r, "windows": {w: {k: v for k, v in d.items() if k != "_trace"}
                                     for w, d in r["windows"].items()}}
              for mid, r in results.items()}
-    (args.out / "metrics.json").write_text(json.dumps(clean, indent=2, default=float) + "\n")
+    report = {"tempering": tempering, "markets": clean,
+              "settings": {"windows": WINDOWS, "primary": PRIMARY, "threshold": THRESHOLD,
+                           "particles": PARTICLES, "hold_margin": HOLD_MARGIN,
+                           "trailing_hours": rp.TRAILING_HOURS, "prior_hours": rp.PRIOR_HOURS,
+                           "prior_orders": rp.PRIOR_ORDERS}}
+    (args.out / "metrics.json").write_text(json.dumps(report, indent=2, default=float) + "\n")
 
 
 if __name__ == "__main__":
