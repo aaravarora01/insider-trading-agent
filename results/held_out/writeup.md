@@ -6,7 +6,8 @@ training data ends (2026-10-04). Nothing was refit: `git diff frozen-v1` touches
 file. Markets, reveals and scheduled closes were committed in `cb20401` ("Pre-register
 held-out markets") before any test trade was downloaded. Full tables:
 `results/held_out/summary.txt`; numbers: `metrics.json`; belief traces: `incidents.png`
-(Jensen Huang), `midterms_at_close.png`. Rerun: `python -m experiments.held_out run`.
+(Jensen Huang; `er.figure` titles the unlabeled board market "control"), `midterms.png`
+(pre-registered reveal) and `midterms_at_close.png`. Rerun: `python -m experiments.held_out run`.
 
 Setup checks: `pytest` passes (83 tests, 82 + one for the API parser), and the dev replay
 reproduces `results/replay/summary.txt` byte for byte. On the dev market 916440 (Maduro) the API
