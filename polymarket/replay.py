@@ -1,6 +1,7 @@
 """Replay real Polymarket trades through the agent, one hour per step.
 
-    python -m polymarket.replay        # fits market/flow_clock.json
+    python -m polymarket.replay        # fits market/flow_clock.json and market/price_noise.json
+                                       # (noise model and insider jumps, all markets: for step 6)
     python -m experiments.replay       # runs the policies (results/replay/)
 
 A `ReplayMarket` is built from a trades table in the YES perspective (columns
@@ -11,8 +12,41 @@ produce the same two things.
 
 What the agent sees each hour (a `ReplayObservation`):
 
-- price: the last YES fill of the hour, carried forward through hours without
-  fills, clipped to [0.01, 0.99].
+- price: the hour's volume-weighted average YES price (VWAP), carried forward
+  through hours without fills, clipped to [0.01, 0.99]. The last fill bounces
+  between the bid and the ask (hourly moves are negatively autocorrelated, as
+  low as -0.37); averaging over the hour's fills removes most of that. The
+  reveal is still found from last fills, as in calibration.
+- price noise: the filters read the hour's price move with a model fitted to
+  real prices (`PriceNoise`, market/price_noise.json), not the simulator's
+  Gaussian. Real hourly moves are heavy-tailed (4-sd moves in 1-2% of hours,
+  100-300x the Gaussian rate) and prices move in ticks, which near 0 or 1 are
+  huge in log-odds (one cent at p = 0.02 is 7 model sds). Under the insider
+  hypothesis a log-odds move counts 16x as evidence about the outcome, so in
+  the first version every tick at a longshot price flipped which side the
+  agent thought the insider was on, and it bought after up-ticks and sold
+  after down-ticks. The fitted model is Student-t with scale^2 = s^2 +
+  kappa (h(p) + h(p')), h(p) = 1/(p(1-p))^2, fitted by maximum likelihood on
+  traded hours without an insider (`fit_price_noise`), the held-out market
+  left out. Hours without fills carry the price forward (a zero move); they
+  are left out of the fit, which would otherwise fit a spike at zero.
+- insider drift: why the simulator's steady drift is not used here. Estimated
+  under the same noise model (the Student-t location of the hourly moves in
+  each insider window) rather than as a plain mean, it is about zero. Insiders on Polymarket move the price in a few jumps;
+  the typical hour in an insider window barely moves (median Student-t
+  location over incidents +0.001 log-odds, half of them negative), while the
+  plain mean (0.025) is set by the jumps. Paired with heavy-tailed noise, the
+  plain mean made two or three small upticks read as an insider. With the
+  robust drift the price carries little steady insider signal and detection
+  rests on the order flow alone, which on real data cannot tell an insider
+  from a busy market (controls flagged up to 64%).
+- insider jumps (`InsiderJumps`): so the insider is modelled the way the data
+  shows it, as occasional jumps toward the outcome. While active, each hour's
+  move is a quiet move with probability 1 - prob and otherwise a jump
+  ~ N(mean, sd) toward the outcome, fitted by maximum likelihood on the other
+  incidents' windows with the noise model fixed. A large move in one direction
+  is then evidence for an insider on that side only as far as noise rarely
+  makes such moves; symmetric noise jumps are already in the Student-t tails.
 - trades: large orders in the hour, defined exactly as in calibration: taker
   orders (fills sharing taker, block and side) of at least LARGE_CONTRACTS
   real contracts. Sizes stay in real contracts, the unit the wallet profiles
@@ -122,7 +156,7 @@ PRIOR_ORDERS = 50
 # Tempering of the flow evidence (see "Tempering" above), selected on the
 # control markets by `experiments.replay` and frozen here for later tests.
 LLR_CAP_FROZEN = 1.0       # cap on each order's wallet-feature log-likelihood ratio
-FLOW_WEIGHT_FROZEN = 0.25  # weight on the hour's flow log-likelihood
+FLOW_WEIGHT_FROZEN = 0.5   # weight on the hour's flow log-likelihood
 LLR_CAP = LLR_CAP_FROZEN
 FLOW_WEIGHT = FLOW_WEIGHT_FROZEN
 PRICE_CLIP = (0.01, 0.99)
@@ -131,6 +165,7 @@ CLOCK_EDGES = (-math.inf, 0.0, 6.0, 24.0, 72.0, 168.0, 720.0, math.inf)
 REFERENCE_BIN = 4          # [72, 168) hours out has multiplier 1
 MIN_MARKETS = 2            # markets a clock bin needs before it is trusted
 CLOCK_PATH = Path(__file__).resolve().parent.parent / "market" / "flow_clock.json"
+PRICE_NOISE_PATH = Path(__file__).resolve().parent.parent / "market" / "price_noise.json"
 FEATURE_COLUMNS = ["fresh", "age_days", "category_share", "longshot_bets", "longshot_win_rate"]
 
 FeatureFn = Callable[[pd.DataFrame], pd.DataFrame]
@@ -155,6 +190,11 @@ class ReplayMarket:
     reveal: pd.Timestamp         # evaluation only: end of the episode
     onset: pd.Timestamp | None = None                       # evaluation only
     insider_wallets: frozenset = field(default_factory=frozenset)   # evaluation only
+    quotes: pd.Series | None = None   # hourly VWAP on the same index: what the agent sees
+
+    @property
+    def agent_prices(self) -> pd.Series:
+        return self.prices if self.quotes is None else self.quotes
 
     @property
     def counts(self) -> pd.Series:
@@ -176,6 +216,15 @@ def hourly_prices(trades: pd.DataFrame) -> pd.Series:
         trades["time"].dt.floor("1h"))["yes_price"].last()
     index = pd.date_range(last.index.min(), last.index.max(), freq="1h")
     return last.reindex(index).ffill().clip(*PRICE_CLIP).rename("price")
+
+
+def hourly_vwap(trades: pd.DataFrame, index: pd.DatetimeIndex) -> pd.Series:
+    """Volume-weighted YES price per hour on `index`, carried forward."""
+    hour = trades["time"].dt.floor("1h")
+    value = (trades["yes_price"] * trades["contracts"]).groupby(hour).sum()
+    volume = trades["contracts"].groupby(hour).sum()
+    vwap = (value / volume.where(volume > 0)).reindex(index).ffill()
+    return vwap.fillna(hourly_prices(trades).reindex(index)).clip(*PRICE_CLIP).rename("quote")
 
 
 def merge_repeat_orders(orders: pd.DataFrame) -> pd.DataFrame:
@@ -236,7 +285,167 @@ def build_market(market_id: str, role: str, question: str, outcome: int,
         reveal = price_reveal(prices, outcome, onset) or prices.index[-1]
     return ReplayMarket(market_id, role, question, int(outcome), pd.Timestamp(scheduled_close),
                         prices, large_orders(trades, market_id, features), reveal, onset,
-                        frozenset(insider_wallets))
+                        frozenset(insider_wallets), hourly_vwap(trades, prices.index))
+
+
+# ---------------------------------------------------------------- price noise
+
+@dataclass(frozen=True)
+class PriceNoise:
+    """How hourly moves of real prices are distributed, for the filters.
+
+    A move between prices p' and p is Student-t with `dof` degrees of freedom
+    and scale^2 = s^2 + kappa (h(p) + h(p')), h(p) = 1/(p(1-p))^2. `s` sets
+    the scale at mid prices; kappa covers tick and bid-ask noise, which is
+    fixed in price and so grows in log-odds near 0 and 1.
+    """
+
+    s: float
+    kappa: float
+    dof: float
+
+    def apply(self, params: MarketParams) -> MarketParams:
+        """`params` with this noise model for the filters (the planner ignores it)."""
+        return replace(params, obs_noise_sd=self.s, tick_noise=self.kappa,
+                       price_tail_dof=self.dof)
+
+    def save(self, path: Path = None, **extra) -> None:
+        path = PRICE_NOISE_PATH if path is None else path
+        body = {"s": self.s, "kappa": self.kappa, "dof": self.dof, **extra}
+        path.write_text(json.dumps(body, indent=2, default=float) + "\n")
+
+    @classmethod
+    def load(cls, path: Path = None) -> "PriceNoise":
+        body = json.loads((PRICE_NOISE_PATH if path is None else path).read_text())
+        return cls(body["s"], body["kappa"], body["dof"])
+
+
+def price_noise_sample(market: ReplayMarket) -> pd.DataFrame:
+    """Hourly moves of the agent's price without an insider (before the onset if
+    there is one, otherwise before the reveal), away from the clip bounds.
+    Zero moves are dropped: almost all are hours without fills."""
+    stop = market.onset if market.onset is not None else market.reveal
+    q = market.agent_prices
+    x = np.log(q) - np.log1p(-q)
+    h = (q * (1 - q)) ** -2
+    inside = (q > PRICE_CLIP[0]) & (q < PRICE_CLIP[1])
+    frame = pd.DataFrame({"dx": x.diff(), "h": h + h.shift()})
+    keep = (frame.index < stop) & inside & inside.shift(fill_value=False) & (frame["dx"] != 0)
+    return frame[keep].dropna()
+
+
+def _t_nll(dx: np.ndarray, scale: np.ndarray, dof: float) -> float:
+    from math import lgamma
+    z2 = (dx / scale) ** 2
+    const = lgamma((dof + 1) / 2) - lgamma(dof / 2) - 0.5 * np.log(dof * np.pi)
+    return float(-(const - np.log(scale) - 0.5 * (dof + 1) * np.log1p(z2 / dof)).sum())
+
+
+def fit_price_noise(samples: list[pd.DataFrame]) -> PriceNoise:
+    """Maximum likelihood over (s, kappa, dof): a grid, then coordinate refinement.
+    No scipy needed."""
+    data = pd.concat(samples)
+    dx, h = data["dx"].to_numpy(), data["h"].to_numpy()
+
+    def nll(theta):
+        log_s, log_kappa, log_dof = theta
+        scale = np.sqrt(np.exp(2 * log_s) + np.exp(log_kappa) * h)
+        return _t_nll(dx, scale, float(np.clip(np.exp(log_dof), 0.5, 200.0)))
+
+    grid = [(ls, lk, ld) for ls in np.log([0.01, 0.02, 0.04, 0.08])
+            for lk in np.log([1e-7, 1e-6, 1e-5, 1e-4]) for ld in np.log([1.0, 2.0, 4.0, 10.0])]
+    best = np.array(min(grid, key=nll))
+    step = np.array([0.5, 1.0, 0.5])
+    value = nll(best)
+    while step.max() > 1e-3:
+        improved = False
+        for i in range(3):
+            for sign in (1, -1):
+                trial = best.copy()
+                trial[i] += sign * step[i]
+                v = nll(trial)
+                if v < value:
+                    best, value, improved = trial, v, True
+        if not improved:
+            step /= 2
+    return PriceNoise(float(np.exp(best[0])), float(np.exp(best[1])),
+                      float(np.clip(np.exp(best[2]), 0.5, 200.0)))
+
+
+def fit_price_noise_from(markets: list[ReplayMarket], exclude: str | None = None) -> PriceNoise:
+    return fit_price_noise([price_noise_sample(m) for m in markets if m.id != exclude])
+
+
+@dataclass(frozen=True)
+class InsiderJumps:
+    """While an insider is active, each hour's move is, with probability `prob`,
+    a jump toward the outcome ~ N(mean, sd); otherwise a quiet move."""
+
+    prob: float
+    mean: float
+    sd: float
+
+    def apply(self, params: MarketParams) -> MarketParams:
+        """Filters use the jumps; the planner (which models a steady drift) gets
+        the jumps' expected move per hour as its insider_drift."""
+        return replace(params, insider_jump_prob=self.prob, insider_jump_mean=self.mean,
+                       insider_jump_sd=self.sd, insider_drift=self.prob * self.mean)
+
+
+def window_moves(market: ReplayMarket, noise: PriceNoise) -> pd.DataFrame:
+    """Hourly log-odds moves toward the outcome in the insider window, with the
+    noise scale of each."""
+    q = market.agent_prices
+    x = np.log(q) - np.log1p(-q)
+    h = (q * (1 - q)) ** -2
+    f = pd.DataFrame({"dx": x.diff(), "h": h + h.shift()})
+    w = f[(f.index > market.onset) & (f.index < market.reveal)].dropna()
+    return pd.DataFrame({"dx": (1 if market.outcome == 1 else -1) * w["dx"].to_numpy(),
+                         "scale": np.sqrt(noise.s ** 2 + noise.kappa * w["h"].to_numpy())})
+
+
+def fit_insider_jumps(moves: pd.DataFrame, noise: PriceNoise, public_drift: float) -> InsiderJumps:
+    """Maximum likelihood of the quiet/jump mixture on insider-window moves,
+    with the noise model held fixed. Jumps are constrained to be larger than
+    the noise scale at mid prices, so the jump part cannot just fit noise."""
+    from math import lgamma, log, pi
+    dx, scale, dof = moves["dx"].to_numpy(), moves["scale"].to_numpy(), noise.dof
+    const = lgamma((dof + 1) / 2) - lgamma(dof / 2) - 0.5 * log(dof * pi)
+    quiet = (const - np.log(scale)
+             - 0.5 * (dof + 1) * np.log1p(((dx - public_drift) / scale) ** 2 / dof))
+    floor = 3 * noise.s
+
+    def nll(theta):
+        logit_p, log_excess, log_sd = theta
+        prob = 1 / (1 + np.exp(-logit_p))
+        mean, sd = floor + np.exp(log_excess), np.exp(log_sd)
+        jump = -0.5 * ((dx - mean) / sd) ** 2 - log_sd - 0.5 * np.log(2 * np.pi)
+        return -float(np.logaddexp(np.log1p(-prob) + quiet, np.log(prob) + jump).sum())
+
+    grid = [(lp, le, ls) for lp in (-4.0, -3.0, -2.0, -1.0) for le in np.log([0.01, 0.05, 0.2, 0.5])
+            for ls in np.log([0.05, 0.1, 0.3, 0.6])]
+    best = np.array(min(grid, key=nll))
+    value, step = nll(best), np.array([0.5, 0.5, 0.5])
+    while step.max() > 1e-3:
+        improved = False
+        for i in range(3):
+            for sign in (1, -1):
+                trial = best.copy()
+                trial[i] += sign * step[i]
+                v = nll(trial)
+                if v < value:
+                    best, value, improved = trial, v, True
+        if not improved:
+            step /= 2
+    prob = float(1 / (1 + np.exp(-best[0])))
+    return InsiderJumps(prob, float(floor + np.exp(best[1])), float(np.exp(best[2])))
+
+
+def fit_insider_jumps_from(markets: list[ReplayMarket], noise: PriceNoise, public_drift: float,
+                           exclude: str | None = None) -> InsiderJumps:
+    moves = pd.concat([window_moves(m, noise) for m in markets
+                       if m.onset is not None and m.id != exclude])
+    return fit_insider_jumps(moves, noise, public_drift)
 
 
 # ---------------------------------------------------------------- the activity clock
@@ -451,7 +660,7 @@ def episode(market: ReplayMarket, window: int, context: pd.DataFrame | pd.Series
             ReplayObservation(t=0, price=0.5, news=0.0, score=0.0, executed=0, done=False,
                               trades=trades, uninformed_rate=rate, retail_fresh=fresh), params)
         out.append(ReplayObservation(
-            t=int(clock[k]), price=float(market.prices.loc[hour]), news=0.0,
+            t=int(clock[k]), price=float(market.agent_prices.loc[hour]), news=0.0,
             score=flowmod.insider_score(flow_ll), executed=0, done=k == len(index) - 1,
             trades=trades, hour=hour, uninformed_rate=rate, retail_fresh=fresh))
     return out
@@ -516,6 +725,19 @@ def main() -> None:
             [(-1.0 if math.isinf(lo) else lo + 0.5) for lo in clock.edges[:-1]])):
         print(f"  hours to close [{lo}, {hi}): x{g:.2f}")
     print(f"wrote {CLOCK_PATH}")
+    from dataclasses import asdict
+    from market.calibration import calibrated_params
+    noise = fit_price_noise_from(markets)
+    jumps = fit_insider_jumps_from(markets, noise, agent_params(calibrated_params()).public_drift)
+    noise.save(markets=[m.id for m in markets], insider_jumps=asdict(jumps),
+               note="hourly moves of the VWAP in log-odds on traded hours without an "
+                    "insider: Student-t, dof degrees of freedom, scale^2 = s^2 + kappa "
+                    "(h(p) + h(p_prev)), h = 1/(p(1-p))^2 (see polymarket/replay.py)")
+    for p in (0.02, 0.1, 0.5):
+        scale = math.sqrt(noise.s ** 2 + 2 * noise.kappa / (p * (1 - p)) ** 2)
+        print(f"  price {p}: scale of an hourly move {scale:.3f} log-odds")
+    print(f"  s={noise.s:.4f} kappa={noise.kappa:.2e} dof={noise.dof:.2f}; wrote {PRICE_NOISE_PATH}")
+    print(f"  insider jumps: prob {jumps.prob:.2f}, mean {jumps.mean:.3f}, sd {jumps.sd:.3f}")
 
 
 if __name__ == "__main__":

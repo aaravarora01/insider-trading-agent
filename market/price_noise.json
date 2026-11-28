@@ -1,0 +1,24 @@
+{
+  "s": 0.018806618129510726,
+  "kappa": 1.3562011239273395e-07,
+  "dof": 1.2348351754510911,
+  "markets": [
+    "538932",
+    "570361",
+    "1269423",
+    "916440",
+    "560868",
+    "532742",
+    "554010",
+    "635246",
+    "1198423",
+    "1419011",
+    "1706788"
+  ],
+  "insider_jumps": {
+    "prob": 0.6334102636778401,
+    "mean": 0.05641985438853268,
+    "sd": 0.2037846348474559
+  },
+  "note": "hourly moves of the VWAP in log-odds on traded hours without an insider: Student-t, dof degrees of freedom, scale^2 = s^2 + kappa (h(p) + h(p_prev)), h = 1/(p(1-p))^2 (see polymarket/replay.py)"
+}

@@ -61,6 +61,7 @@ class HeldOutModel:
         self.x = ob.order_features(self.orders)
         self.reveals = ob.reveal_times()
         self._cache: dict[str | None, MarketParams] = {}
+        self.jumps: dict[str | None, rp.InsiderJumps] = {}
 
     def profiles(self, exclude: str | None) -> tuple[WalletProfile, ...]:
         """Wallet profiles fitted without `exclude`'s orders or labels."""
@@ -78,18 +79,21 @@ class HeldOutModel:
         return tuple(ob.fit(x, labels))
 
     def params(self, exclude: str | None) -> MarketParams:
-        """Calibrated params with every incident-derived number taken without `exclude`."""
+        """Calibrated params with every incident-derived number, and the price-noise
+        model, taken without `exclude`."""
         if exclude not in self._cache:
             est = self.report["estimates"]
             others = [r for r in est["insider"]["incidents"] if r["market_id"] != exclude]
-            drift = float(np.median([r["drift"] for r in others])
-                          - est["price"]["efficient_drift"])
             flow = replace(self.base.flow,
                            insider_rate=float(np.median([r["flagged_per_hour"] for r in others])),
                            copy_follow_rate=max(float(np.median(
                                [r["excess_follow_per_hour"] for r in others])), 0.0),
                            profiles=self.profiles(exclude))
-            self._cache[exclude] = replace(self.base, insider_drift=max(drift, 0.0), flow=flow)
+            noise = rp.fit_price_noise_from(self.markets, exclude=exclude)
+            public_drift = rp.agent_params(self.base).public_drift
+            jumps = rp.fit_insider_jumps_from(self.markets, noise, public_drift, exclude=exclude)
+            self.jumps[exclude] = jumps
+            self._cache[exclude] = jumps.apply(noise.apply(replace(self.base, flow=flow)))
         return self._cache[exclude]
 
     def clock(self, exclude: str | None) -> rp.FlowClock:
@@ -272,7 +276,7 @@ def replay_all(markets: list[rp.ReplayMarket], model: HeldOutModel) -> dict:
             "role": market.role, "question": market.question, "outcome": market.outcome,
             "onset": None if market.onset is None else str(market.onset),
             "reveal": str(market.reveal), "scheduled_close": str(market.scheduled_close),
-            "price_at_window_start": {w: float(market.prices.loc[pd.Timestamp(d["start"])])
+            "price_at_window_start": {w: float(market.agent_prices.loc[pd.Timestamp(d["start"])])
                                       for w, d in per_window.items()},
             "insider_drift": params.insider_drift, "insider_rate": params.flow.insider_rate,
             "copy_follow_rate": params.flow.copy_follow_rate,

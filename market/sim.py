@@ -59,6 +59,7 @@ contracts.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field, replace
 from enum import IntEnum
 
@@ -85,6 +86,18 @@ class MarketParams:
     budget: float = 6.0          # starting cash; each contract pays 1
     initial_price_range: tuple[float, float] = (0.2, 0.8)
     efficient_price: bool = True  # False: noise is pure noise (the old model)
+    # How the filters read observed prices (agent.belief.observation_loglik).
+    # The simulator ignores these; they model real prices in polymarket.replay:
+    # tick and bid-ask noise that grows near 0 and 1, and heavy tails.
+    obs_noise_sd: float | None = None   # sd (t: scale) of an hourly move away from 0, 1; None: noise_sd
+    tick_noise: float = 0.0             # extra variance kappa * (h(p) + h(p_prev)), h = 1/(p(1-p))^2
+    price_tail_dof: float = math.inf    # Student-t degrees of freedom; inf: Gaussian
+    # Insider as jumps (filters only): while active, each step's move is, with
+    # probability insider_jump_prob, a jump toward the outcome ~ N(mean, sd)
+    # instead of a quiet move. 0 keeps the steady-drift model (insider_drift).
+    insider_jump_prob: float = 0.0
+    insider_jump_mean: float = 0.0
+    insider_jump_sd: float = 1.0
 
     @property
     def public_drift(self) -> float:

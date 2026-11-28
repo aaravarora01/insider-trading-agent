@@ -200,3 +200,65 @@ def test_llr_cap_bounds_each_order():
     bound = math.log(1 + (flow.insider_rate + flow.copy_follow_rate) * math.e
                      / (flow.retail_rate / 2 + flow.copy_base_rate / 2))
     assert capped[1, 1] - capped[1, 0] <= bound
+
+
+# ---------------------------------------------------------------- price noise and insider jumps
+
+def test_vwap_weights_by_volume():
+    rows = [(hour(0, 10), 1, "0xa", 1, 0.40, 100.0), (hour(0, 50), 2, "0xb", 1, 0.60, 300.0),
+            (hour(2, 5), 3, "0xc", 1, 0.50, 10.0)]
+    m = rp.build_market("m", "calibration", "q?", 1, hour(10), trades_frame(rows), dummy_features,
+                        reveal=hour(3))
+    assert m.quotes.iloc[0] == pytest.approx(0.55)      # (0.4*100 + 0.6*300) / 400
+    assert m.quotes.iloc[1] == pytest.approx(0.55)      # no fills: carried forward
+    assert m.prices.iloc[0] == pytest.approx(0.60)      # last fill, used for the reveal
+
+
+def test_price_noise_fit_recovers_student_t():
+    rng = np.random.default_rng(0)
+    p = rng.uniform(0.05, 0.95, 20000)
+    h = 2 * (p * (1 - p)) ** -2
+    true = rp.PriceNoise(s=0.02, kappa=2e-5, dof=2.0)
+    dx = np.sqrt(true.s ** 2 + true.kappa * h) * rng.standard_t(true.dof, len(p))
+    est = rp.fit_price_noise([pd.DataFrame({"dx": dx, "h": h})])
+    assert est.s == pytest.approx(true.s, rel=0.1)
+    assert est.dof == pytest.approx(true.dof, rel=0.15)
+    assert est.kappa == pytest.approx(true.kappa, rel=0.3)
+
+
+def test_insider_jump_fit_recovers_mixture():
+    rng = np.random.default_rng(1)
+    noise = rp.PriceNoise(s=0.02, kappa=0.0, dof=3.0)
+    n = 6000
+    jump = rng.random(n) < 0.3
+    dx = np.where(jump, rng.normal(0.3, 0.1, n), noise.s * rng.standard_t(noise.dof, n))
+    est = rp.fit_insider_jumps(pd.DataFrame({"dx": dx, "scale": noise.s}), noise, public_drift=0.0)
+    assert est.prob == pytest.approx(0.3, abs=0.03)
+    assert est.mean == pytest.approx(0.3, abs=0.02)
+    assert est.sd == pytest.approx(0.1, abs=0.02)
+
+
+def test_jump_likelihood_reads_a_large_move_as_an_insider_on_that_side():
+    params = MarketParams(news_mean=0.0, news_weight=0.0, impact=0.0, noise_sd=0.02,
+                          obs_noise_sd=0.02, price_tail_dof=1.5, insider_jump_prob=0.3,
+                          insider_jump_mean=0.3, insider_jump_sd=0.1)
+    obs = rp.ReplayObservation(t=1, price=0.5, news=0.0, score=0.0, executed=0, done=False)
+    prev_up = math.log(0.5 / 0.5) - 0.3          # the price rose by 0.3 log-odds
+    ll = observation_loglik(obs, prev_up, params, lambda o, p: np.zeros((2, 2)))
+    assert ll[1, 1] > ll[1, 0] and ll[1, 1] > ll[0, 1]     # YES-side insider is the best fit
+    # A tiny move barely distinguishes the hypotheses: no whipsaw on ticks.
+    small = observation_loglik(obs, -0.005, params, lambda o, p: np.zeros((2, 2)))
+    assert abs(small[1, 1] - small[0, 1]) < 0.1
+
+
+def test_default_params_keep_the_gaussian_price_term():
+    from agent.belief import normal_logpdf
+    params = MarketParams()
+    obs = rp.ReplayObservation(t=1, price=0.6, news=0.2, score=0.0, executed=0, done=False)
+    ll = observation_loglik(obs, 0.1, params, lambda o, p: np.zeros((2, 2)))
+    move = math.log(0.6 / 0.4) - 0.1 - params.news_weight * 0.2
+    sign = np.array([[-1.0], [1.0]])
+    expected = (normal_logpdf(0.2, params.news_mean * sign, params.news_sd)
+                + normal_logpdf(move, (params.insider_drift * np.array([[0.0, 1.0]])
+                                       + params.public_drift) * sign, params.noise_sd))
+    assert np.allclose(ll, expected)
