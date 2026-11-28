@@ -1,0 +1,12 @@
+QMDP: ret +1.518±0.236 ins +2.60 clean +0.30 trades 19.2
+it=100 d=10 c=1: ret +1.104±0.219 ins +2.17 clean -0.10 trades 48.6 | diff -0.413±0.166 | 62 ms/dec, wall 28s
+it=300 d=10 c=1: ret +1.025±0.203 ins +2.03 clean -0.11 trades 47.8 | diff -0.493±0.198 | 212 ms/dec, wall 94s
+it=300 d=10 c=3: ret +1.082±0.231 ins +2.17 clean -0.14 trades 47.2 | diff -0.435±0.240 | 206 ms/dec, wall 91s
+it=300 d=3 c=1: ret +1.105±0.225 ins +2.11 clean -0.03 trades 47.2 | diff -0.413±0.243 | 231 ms/dec, wall 102s
+
+[exited with code 0]
+QMDP: ret +1.518±0.236 ins +2.60 clean +0.30 trades 19.2
+it=200 d=10 c=1 leaf=belief prior=0 sel=value: ret +1.234±0.253 ins +2.24 clean +0.10 trades 44.3 | diff -0.283±0.251 | 138 ms/dec, wall 61s
+it=200 d=10 c=1 leaf=belief prior=0 sel=visits: ret +1.200±0.251 ins +2.20 clean +0.07 trades 44.2 | diff -0.318±0.232 | 132 ms/dec, wall 58s
+it=200 d=10 c=1 leaf=particle prior=20 sel=visits: ret +1.090±0.223 ins +2.17 clean -0.13 trades 44.7 | diff -0.428±0.207 | 186 ms/dec, wall 84s
+it=200 d=10 c=1 leaf=belief prior=20 sel=visits: ret +1.094±0.271 ins +2.31 clean -0.28 trades 43.2 | diff -0.423±0.238 | 159 ms/dec, wall 70s
