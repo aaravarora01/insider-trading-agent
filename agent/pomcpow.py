@@ -39,12 +39,35 @@ once per node and looked up per particle. Because the hidden pair has four
 values, a node's particle collection is stored as four accumulated weights,
 and resampling a state from the node draws one of the four pairs.
 
-Leaf value. At the depth limit, or at a newly added observation node, the
-value is the fully observed value of that state from QMDP:
-max_a Q_QMDP(t, x, position)[y, i, a]. This replaces random rollouts. It is
-optimistic past the leaf (it assumes the hidden state is known from there),
-so a depth-1 tree reproduces QMDP's choice; deeper trees plan with beliefs
-for `depth` steps before falling back to that bound.
+Leaf value. At the depth limit, or at a newly added observation node, QMDP
+supplies the value instead of a random rollout. Two choices:
+
+- leaf="belief" (default): QMDP's value of the node's belief,
+  max_a sum_{y,i} b(y, i) Q_QMDP(t, x, position)[y, i, a]. Each node also
+  carries an exact 2x2 belief (the parent's, predicted one step and
+  multiplied by the same likelihood table), so this is cheap. The end-of-market
+  settlement is valued the same way, as position * P(Y = 1).
+- leaf="particle": the sampled state's fully observed value,
+  max_a Q_QMDP(...)[y, i, a], and settlement position * y.
+
+The belief version averages over the outcome instead of sampling it, which
+removes most of the Monte Carlo noise: the outcome swings a settlement by up
+to the whole position, while the actions' values differ by cents. On 66
+tuning markets it did clearly better.
+
+Choosing among near-ties. With a fair price most trades are worth about the
+same as holding, so noise in the estimates decides between them and the agent
+trades at random. Two optional guards: `hold_z` (trade only when the best
+action beats HOLD by that many standard errors) and `prior_visits` (start
+each action at QMDP's value, worth that many visits, as in POMCP's
+domain-knowledge initialisation). Neither helped on the tuning markets, so
+both default to off.
+
+Widening. With k_o = 2, alpha_o = 0.25 (a common choice) an action node
+visited 30 times has about 5 observation children, so the expectation over
+the next price move rests on a handful of samples. k_o = 4, alpha_o = 0.5
+keeps about 20 and did much better. With 500 iterations the tree rarely
+gets past two levels, so `depth` above 2 or 3 changes little.
 
 Rewards are cash flows: the trade's cash (the same for every state in a node,
 since the public state is shared) plus the settlement position * y at the end.
@@ -103,9 +126,9 @@ class _BeliefNode:
 class POMCPOWPlanner:
     """Plans one action from a set of root (y, i) samples and the public state."""
 
-    def __init__(self, params: MarketParams, solver: QMDPSolver, iterations: int = 200,
-                 depth: int = 10, exploration: float = 1.0, k_obs: float = 2.0,
-                 alpha_obs: float = 0.25, leaf: str = "particle", prior_visits: int = 0,
+    def __init__(self, params: MarketParams, solver: QMDPSolver, iterations: int = 500,
+                 depth: int = 3, exploration: float = 1.0, k_obs: float = 4.0,
+                 alpha_obs: float = 0.5, leaf: str = "belief", prior_visits: int = 0,
                  select: str = "value", hold_z: float = 0.0, seed: int = 0):
         if leaf not in ("particle", "belief"):
             raise ValueError(f"leaf must be 'particle' or 'belief', not {leaf!r}")
@@ -265,9 +288,9 @@ class POMCPOWPolicy:
 
     full_information = False
 
-    def __init__(self, params: MarketParams, solver: QMDPSolver, iterations: int = 200,
-                 depth: int = 10, exploration: float = 1.0, k_obs: float = 2.0,
-                 alpha_obs: float = 0.25, leaf: str = "particle", prior_visits: int = 0,
+    def __init__(self, params: MarketParams, solver: QMDPSolver, iterations: int = 500,
+                 depth: int = 3, exploration: float = 1.0, k_obs: float = 4.0,
+                 alpha_obs: float = 0.5, leaf: str = "belief", prior_visits: int = 0,
                  select: str = "value", hold_z: float = 0.0, particles: int = 2000,
                  seed: int = 0):
         self.params = params

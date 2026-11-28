@@ -215,8 +215,15 @@ def main() -> None:
                         help="particles for the particle-filter QMDP (0 to skip it)")
     parser.add_argument("--pomcpow", type=int, default=0,
                         help="POMCPOW tree iterations per decision (0 to skip it)")
-    parser.add_argument("--pomcpow-depth", type=int, default=10)
+    parser.add_argument("--pomcpow-depth", type=int, default=3)
     parser.add_argument("--pomcpow-c", type=float, default=1.0, help="UCB exploration constant")
+    parser.add_argument("--pomcpow-leaf", choices=["belief", "particle"], default="belief",
+                        help="leaf value: QMDP under the node's belief, or the sampled state's")
+    parser.add_argument("--pomcpow-k", type=float, default=4.0, help="observation widening k_o")
+    parser.add_argument("--pomcpow-alpha", type=float, default=0.5,
+                        help="observation widening alpha_o")
+    parser.add_argument("--pomcpow-hold-z", type=float, default=0.0,
+                        help="trade only if the best action beats HOLD by this many stderrs")
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 1)
     args = parser.parse_args()
 
@@ -241,10 +248,13 @@ def main() -> None:
         oracle = episodes.pop("oracle")      # keep the oracle as the last row
         episodes["POMCPOW"], seconds = run_pomcpow(
             params, aware, seeds, args.pomcpow, args.pomcpow_depth, args.pomcpow_c,
-            args.particles or 2000, args.workers)
+            args.particles or 2000, args.workers, leaf=args.pomcpow_leaf,
+            hold_z=args.pomcpow_hold_z, k_obs=args.pomcpow_k, alpha_obs=args.pomcpow_alpha)
         episodes["oracle"] = oracle
         pomcpow = {"iterations": args.pomcpow, "depth": args.pomcpow_depth,
-                   "exploration": args.pomcpow_c, "seconds_per_decision": seconds,
+                   "exploration": args.pomcpow_c, "leaf": args.pomcpow_leaf,
+                   "k_obs": args.pomcpow_k, "alpha_obs": args.pomcpow_alpha,
+                   "hold_z": args.pomcpow_hold_z, "seconds_per_decision": seconds,
                    "minus_qmdp": paired_difference(episodes["POMCPOW"], episodes["QMDP"])}
         if "QMDP (particle filter)" in episodes:
             pomcpow["minus_qmdp_particle"] = paired_difference(
@@ -262,8 +272,10 @@ def main() -> None:
     if pomcpow:
         print()
         print(f"POMCPOW: {pomcpow['iterations']} iterations, depth {pomcpow['depth']}, "
-              f"c = {pomcpow['exploration']}, {1000 * pomcpow['seconds_per_decision']:.0f} ms "
-              "per decision")
+              f"c = {pomcpow['exploration']}, leaf = {pomcpow['leaf']}, "
+              f"k_o = {pomcpow['k_obs']}, alpha_o = {pomcpow['alpha_obs']}, "
+              f"hold_z = {pomcpow['hold_z']}, "
+              f"{1000 * pomcpow['seconds_per_decision']:.0f} ms per decision")
         for key, label in (("minus_qmdp", "QMDP"), ("minus_qmdp_particle", "QMDP (particle filter)")):
             if key in pomcpow:
                 d = pomcpow[key]
