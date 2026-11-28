@@ -1,0 +1,5 @@
+QMDP: ret +1.518±0.236 ins +2.60 clean +0.30 trades 19.2
+it=200 d=1 c=1 leaf=belief prior=0 sel=value z=0 k=100 a=1: ret +1.278±0.291 ins +2.53 clean -0.13 trades 40.1 | diff -0.239±0.239 | 89 ms/dec, wall 40s
+it=200 d=3 c=1 leaf=belief prior=0 sel=value z=0 k=4 a=0.5: ret +1.482±0.262 ins +2.52 clean +0.31 trades 39.7 | diff -0.036±0.253 | 102 ms/dec, wall 45s
+it=200 d=3 c=1 leaf=particle prior=0 sel=value z=0 k=4 a=0.5: ret +1.239±0.199 ins +2.20 clean +0.15 trades 42.8 | diff -0.279±0.212 | 102 ms/dec, wall 45s
+it=200 d=10 c=1 leaf=particle prior=0 sel=value z=2 k=4 a=0.5: ret +1.060±0.220 ins +2.30 clean -0.34 trades 10.3 | diff -0.458±0.235 | 105 ms/dec, wall 47s

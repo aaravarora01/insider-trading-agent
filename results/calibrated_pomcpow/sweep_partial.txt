@@ -10,3 +10,5 @@ it=200 d=10 c=1 leaf=belief prior=0 sel=value: ret +1.234±0.253 ins +2.24 clean
 it=200 d=10 c=1 leaf=belief prior=0 sel=visits: ret +1.200±0.251 ins +2.20 clean +0.07 trades 44.2 | diff -0.318±0.232 | 132 ms/dec, wall 58s
 it=200 d=10 c=1 leaf=particle prior=20 sel=visits: ret +1.090±0.223 ins +2.17 clean -0.13 trades 44.7 | diff -0.428±0.207 | 186 ms/dec, wall 84s
 it=200 d=10 c=1 leaf=belief prior=20 sel=visits: ret +1.094±0.271 ins +2.31 clean -0.28 trades 43.2 | diff -0.423±0.238 | 159 ms/dec, wall 70s
+it=200 d=10 c=1 leaf=belief prior=50 sel=visits: ret +1.296±0.275 ins +2.46 clean -0.02 trades 39.1 | diff -0.222±0.231 | 174 ms/dec, wall 77s
+

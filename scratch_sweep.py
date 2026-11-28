@@ -16,12 +16,12 @@ m = trading_metrics(q)
 print(f"QMDP: ret {m['mean_return']:+.3f}±{m['stderr_return']:.3f} ins {m['mean_return_insider']:+.2f} "
       f"clean {m['mean_return_clean']:+.2f} trades {m['trades_per_market']:.1f}", flush=True)
 for spec in sys.argv[3:]:
-    it, d, c, leaf, prior, select = spec.split(",")
+    it, d, c, leaf, prior, select, z, k, alpha = spec.split(",")
     t = time.time()
-    eps, sec = run_pomcpow(p, solver, seeds, int(it), int(d), float(c), 2000, 11, leaf, int(prior), select)
+    eps, sec = run_pomcpow(p, solver, seeds, int(it), int(d), float(c), 2000, 11, leaf, int(prior), select, float(z), float(k), float(alpha))
     m = trading_metrics(eps)
     diff = paired_difference(eps, q)
-    print(f"it={it} d={d} c={c} leaf={leaf} prior={prior} sel={select}: ret {m['mean_return']:+.3f}±{m['stderr_return']:.3f} "
+    print(f"it={it} d={d} c={c} leaf={leaf} prior={prior} sel={select} z={z} k={k} a={alpha}: ret {m['mean_return']:+.3f}±{m['stderr_return']:.3f} "
           f"ins {m['mean_return_insider']:+.2f} clean {m['mean_return_clean']:+.2f} "
           f"trades {m['trades_per_market']:.1f} | diff {diff['mean_all']:+.3f}±{diff['stderr_all']:.3f} "
           f"| {1000 * sec:.0f} ms/dec, wall {time.time() - t:.0f}s", flush=True)

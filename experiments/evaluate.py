@@ -85,6 +85,7 @@ def _pomcpow_episode(seed: int) -> tuple[Episode, float]:
     policy = POMCPOWPolicy(g["params"], g["solver"], iterations=g["iterations"],
                            depth=g["depth"], exploration=g["exploration"], leaf=g["leaf"],
                            prior_visits=g["prior_visits"], select=g["select"],
+                           hold_z=g["hold_z"], k_obs=g["k_obs"], alpha_obs=g["alpha_obs"],
                            particles=g["particles"], seed=seed)
     episode = run_episode(policy, g["params"], seed)
     return episode, float(np.mean(policy.decision_seconds))
@@ -92,12 +93,15 @@ def _pomcpow_episode(seed: int) -> tuple[Episode, float]:
 
 def run_pomcpow(params: MarketParams, solver: QMDPSolver, seeds, iterations: int, depth: int,
                 exploration: float, particles: int, workers: int, leaf: str = "particle",
-                prior_visits: int = 0, select: str = "value") -> tuple[list[Episode], float]:
+                prior_visits: int = 0, select: str = "value",
+                hold_z: float = 0.0, k_obs: float = 2.0,
+                alpha_obs: float = 0.25) -> tuple[list[Episode], float]:
     """POMCPOW on every seed, in parallel. Each market's planner is seeded with
     the market's seed, so results do not depend on how markets are scheduled."""
     _POMCPOW.update(params=params, solver=solver, iterations=iterations, depth=depth,
                     exploration=exploration, particles=particles, leaf=leaf,
-                    prior_visits=prior_visits, select=select)
+                    prior_visits=prior_visits, select=select, hold_z=hold_z, k_obs=k_obs,
+                    alpha_obs=alpha_obs)
     ctx = multiprocessing.get_context("fork")
     with ctx.Pool(workers) as pool:
         results = pool.map(_pomcpow_episode, list(seeds), chunksize=1)

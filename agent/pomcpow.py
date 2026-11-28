@@ -67,10 +67,12 @@ ACTIONS = tuple(Action)
 
 
 class _ActionNode:
-    __slots__ = ("n", "q", "children", "counts", "trade_reward", "counts_offset")
+    __slots__ = ("n", "q", "children", "counts", "trade_reward", "counts_offset", "k",
+                 "mean", "m2")
 
     def __init__(self):
         self.counts_offset = 0   # prior visits, which have no observation children
+        self.k, self.mean, self.m2 = 0, 0.0, 0.0   # sample statistics of the returns
         self.n = 0
         self.q = 0.0
         self.children: list[_BeliefNode] = []
@@ -104,7 +106,7 @@ class POMCPOWPlanner:
     def __init__(self, params: MarketParams, solver: QMDPSolver, iterations: int = 200,
                  depth: int = 10, exploration: float = 1.0, k_obs: float = 2.0,
                  alpha_obs: float = 0.25, leaf: str = "particle", prior_visits: int = 0,
-                 select: str = "value", seed: int = 0):
+                 select: str = "value", hold_z: float = 0.0, seed: int = 0):
         if leaf not in ("particle", "belief"):
             raise ValueError(f"leaf must be 'particle' or 'belief', not {leaf!r}")
         if select not in ("value", "visits"):
@@ -113,6 +115,7 @@ class POMCPOWPlanner:
         self.leaf = leaf
         self.prior_visits = prior_visits
         self.select = select
+        self.hold_z = hold_z
         self.solver = solver
         self.iterations = iterations
         self.depth = depth
@@ -134,7 +137,21 @@ class POMCPOWPlanner:
             self._simulate(root, int(y), int(i), self.depth)
         key = (lambda an: an.n) if self.select == "visits" else (lambda an: an.q)
         visited = [(key(an), an.q, a) for a, an in zip(ACTIONS, root.actions) if an.n > 0]
-        return max(visited)[2], root
+        best = max(visited)[2]
+        if self.hold_z > 0 and best != Action.HOLD and not self._beats_hold(root, best):
+            best = Action.HOLD
+        return best, root
+
+    def _beats_hold(self, root: _BeliefNode, a: Action) -> bool:
+        """Whether action a's estimated value exceeds HOLD's by more than
+        hold_z standard errors. Many actions are worth almost the same (a fair
+        price makes most trades zero-value), and picking among them by Monte
+        Carlo noise makes the agent trade at random."""
+        best, hold = root.actions[a], root.actions[Action.HOLD]
+        if best.k < 2 or hold.k < 2:
+            return True
+        se2 = best.m2 / (best.k - 1) / best.k + hold.m2 / (hold.k - 1) / hold.k
+        return best.q - hold.q > self.hold_z * math.sqrt(se2)
 
     # -- tree search ---------------------------------------------------------
 
@@ -228,6 +245,10 @@ class POMCPOWPlanner:
         node.n += 1
         an.n += 1
         an.q += (total - an.q) / an.n
+        an.k += 1
+        delta = total - an.mean
+        an.mean += delta / an.k
+        an.m2 += delta * (total - an.mean)
         return total
 
     def _sample_hidden(self, node: _BeliefNode, y: int, i: int) -> tuple[int, int]:
@@ -247,12 +268,13 @@ class POMCPOWPolicy:
     def __init__(self, params: MarketParams, solver: QMDPSolver, iterations: int = 200,
                  depth: int = 10, exploration: float = 1.0, k_obs: float = 2.0,
                  alpha_obs: float = 0.25, leaf: str = "particle", prior_visits: int = 0,
-                 select: str = "value", particles: int = 2000, seed: int = 0):
+                 select: str = "value", hold_z: float = 0.0, particles: int = 2000,
+                 seed: int = 0):
         self.params = params
         self.filter = ParticleFilter(params, particles, seed=seed)
         self.planner = POMCPOWPlanner(params, solver, iterations, depth, exploration,
                                       k_obs, alpha_obs, leaf, prior_visits, select,
-                                      seed=seed + 1)
+                                      hold_z, seed=seed + 1)
         self.rng = np.random.default_rng(seed + 2)
         self.name = "POMCPOW"
         self.decision_seconds: list[float] = []

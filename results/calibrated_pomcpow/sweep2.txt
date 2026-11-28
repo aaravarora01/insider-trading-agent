@@ -1,0 +1,3 @@
+QMDP: ret +1.518±0.236 ins +2.60 clean +0.30 trades 19.2
+it=1000 d=1 c=1 leaf=belief prior=0 sel=value: ret +1.184±0.241 ins +2.09 clean +0.16 trades 48.6 | diff -0.334±0.233 | 326 ms/dec, wall 143s
+it=1000 d=10 c=1 leaf=belief prior=0 sel=value: ret +0.971±0.276 ins +2.26 clean -0.49 trades 42.2 | diff -0.546±0.200 | 973 ms/dec, wall 6376s
