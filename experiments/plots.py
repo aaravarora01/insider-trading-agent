@@ -12,7 +12,7 @@ INK = "#0b0b0b"
 MUTED = "#52514e"
 GRID = "#e4e3df"
 SURFACE = "#fcfcfb"
-SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"]
+SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300"]
 # Each policy keeps its colour in every figure.
 POLICY_COLORS = {
     "buy-and-hold": SERIES[0],
@@ -20,6 +20,7 @@ POLICY_COLORS = {
     "QMDP": SERIES[2],
     "QMDP (particle filter)": SERIES[3],
     "oracle": SERIES[4],
+    "POMCPOW": SERIES[5],
 }
 
 

@@ -22,6 +22,7 @@ market/flow.py         large trades from retail, insider, and copy-bot wallets; 
 agent/belief.py        exact Bayes filter over (outcome, insider active); shared observation likelihood
 agent/particle.py      particle filter over the same pair (the proposal's belief update)
 agent/qmdp.py          QMDP solver: finite-horizon value iteration on the fully observed problem
+agent/pomcpow.py       POMCPOW planner (tree search over actions and observations, QMDP leaves)
 agent/policies.py      buy-and-hold, QMDP (exact or particle filter), insider-blind QMDP, oracle
 polymarket/data.py     pulls markets and trades from the SII-WANGZJ/Polymarket_data
                        Hugging Face dataset, converted to the YES perspective
@@ -32,6 +33,7 @@ polymarket/categories.py  market categories from keyword rules
 polymarket/observation.py  fits P(wallet features | trader type); writes market/wallet_profiles.json
 polymarket/flagged_wallets.csv  publicly flagged wallets with sources (weak insider labels)
 experiments/evaluate.py  runs all policies on the same markets, prints metrics, writes plots
+experiments/pomcpow_sweep.py  POMCPOW tuning against QMDP on the same seeds
 results/               evaluation outputs (figures, metrics.json, summary.txt) and
                        status_update_notes.md: numbers, figures and caveats for the status update
 tests/                 accounting, budget, filter calibration, particle vs exact filter, solver checks
@@ -45,6 +47,8 @@ pytest
 python -m experiments.evaluate --markets 1000 --out results/toy
 python -m experiments.evaluate --markets 300 --params calibrated --out results/calibrated
 # --particles N sets the particle filter's size (default 2000; 0 skips it)
+python -m experiments.evaluate --markets 300 --seed 1 --params calibrated --pomcpow 500 \
+    --out results/calibrated_pomcpow     # about 15 min on 11 cores
 ```
 
 ## Polymarket data
@@ -252,3 +256,71 @@ Caveats: the insider profile rests on 19 wallets from incidents notable enough t
 reported; one wallet's orders are treated as independent trades, so replaying real
 markets will overcount repeat orders; and the uninformed rate should vary with time to
 resolution before replay.
+
+## POMCPOW
+
+`agent/pomcpow.py` implements POMCPOW (Sunberg & Kochenderfer, 2018), the proposal's test
+of whether planning ahead for uncertainty beats QMDP. The design is in the module
+docstring:
+
+- **Belief.** Each decision starts tree iterations from (outcome, insider) pairs drawn
+  from the particle filter, plus the observed price, position and cash.
+- **Generative model.** The tree uses `market.sim.step`, so our trades obey the position
+  limit and budget.
+- **Observations.** New observation nodes are added by progressive widening.
+- **Particle weights.** Particles in a node are weighted by the filters' observation
+  likelihood, a 2x2 table computed once per node. Since the hidden pair has only four
+  values, a node's particle set is four weights.
+- **Leaves.** Instead of random rollouts, each node carries an exact 2x2 belief and is
+  valued at QMDP's value under that belief.
+
+Settings: 500 iterations per decision, depth 3, UCB c = 1, widening k_o = 4 and
+alpha_o = 0.5. They were tuned on seeds 0-65 (`results/calibrated_pomcpow/tuning.txt`) and
+evaluated on fresh seeds 300-599, with QMDP run on the same seeds. A decision takes 0.3 s,
+and the 300 markets run in parallel across processes.
+
+| Calibrated, seeds 300-599 | Return | Sharpe | Adverse-sel. loss | Trades | Insider markets (153) | No insider (147) |
+|---|---|---|---|---|---|---|
+| QMDP | +1.33 ± 0.12 | 0.65 | 0.11 | 17.9 | +2.54 ± 0.09 | +0.07 ± 0.17 |
+| QMDP, particle filter | +1.22 ± 0.14 | 0.52 | 0.11 | 18.2 | +2.54 ± 0.09 | -0.15 ± 0.21 |
+| POMCPOW | +1.25 ± 0.12 | 0.58 | 0.57 | 39.6 | +2.43 ± 0.11 | +0.02 ± 0.18 |
+| oracle | +2.64 ± 0.06 | 2.66 | 0.00 | 2.4 | +2.72 ± 0.08 | +2.55 ± 0.08 |
+
+Paired difference in return on the same markets:
+
+| POMCPOW minus | All markets | Insider markets | No insider |
+|---|---|---|---|
+| QMDP (calibrated) | -0.08 ± 0.10 | -0.10 ± 0.05 | -0.05 ± 0.21 |
+| QMDP, particle filter (calibrated) | +0.03 ± 0.12 | -0.10 ± 0.05 | +0.16 ± 0.25 |
+| QMDP (toy, seeds 300-599) | -0.26 ± 0.08 | -0.22 ± 0.09 | -0.34 ± 0.16 |
+
+Detection is the same for all three, since they share the filter's belief. The full
+tables are in `results/calibrated_pomcpow/` and `results/toy_pomcpow/`.
+
+**POMCPOW does not beat QMDP here.** It roughly ties on the calibrated simulator and loses
+on the toy one. Three reasons:
+
+1. **There is nothing to learn by acting.** Our trades do not change what we observe,
+   apart from our own price impact, which the filter subtracts. QMDP's known weakness is
+   that it never takes an action just to gather information, but in this problem no
+   action gathers information, so the weakness never bites. The extra lookahead mostly
+   re-estimates by sampling what QMDP computes exactly.
+2. **Sampling noise makes it trade at random.** With an efficient price most trades are
+   worth about the same as holding, differing by cents. POMCPOW's sampled values are
+   noisy at that scale, so it picks among near-ties at random: 40 trades per market
+   against QMDP's 18.
+   - In the toy simulator, impact is 30 times larger than in the calibrated one, so the
+     extra trades cost money: -0.34 in insider-free markets.
+   - In the calibrated simulator, impact is tiny and the extra trades are nearly free.
+   - They also put POMCPOW on the wrong side of an active insider more often
+     (adverse-selection loss 0.57 against 0.11).
+3. **Fixes reduced the noise but did not overcome it** (`tuning.txt`).
+   - Valuing leaves under the node's belief instead of the sampled outcome helped.
+   - So did wider observation widening (about 20 children per action instead of 5).
+     The common setting k_o = 2, alpha_o = 0.25 lost 0.4-0.5 per market to QMDP.
+   - More iterations, deeper trees, QMDP-initialised action values, and requiring a
+     trade to beat holding by 1-2 standard errors did not help.
+
+What would make POMCPOW worth it: insiders who stop trading, information you can only
+get by trading (e.g. probing liquidity), or a coarser action set where values separate.
+

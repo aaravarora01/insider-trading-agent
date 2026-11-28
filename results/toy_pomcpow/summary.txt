@@ -1,0 +1,20 @@
+policy                              return  sharpe  adverse  trades    insider mkts      no insider
+---------------------------------------------------------------------------------------------------
+buy-and-hold                  -0.05 ± 0.11   -0.03     0.00     1.0    -0.09 ± 0.14    +0.02 ± 0.20
+QMDP (insider-blind)          +0.07 ± 0.01    0.27     0.03     7.6    +0.10 ± 0.02    -0.00 ± 0.02
+QMDP                          +0.81 ± 0.07    0.65     0.06    13.8    +1.23 ± 0.08    +0.01 ± 0.10
+QMDP (particle filter)        +0.80 ± 0.07    0.62     0.06    13.9    +1.22 ± 0.08    -0.01 ± 0.11
+POMCPOW                       +0.55 ± 0.11    0.30     0.24    25.9    +1.01 ± 0.13    -0.33 ± 0.16
+oracle                        +2.50 ± 0.06    2.50     0.00     5.9    +2.54 ± 0.07    +2.43 ± 0.09
+
+detection                                         QMDP  QMDP (particle filter)                 POMCPOW
+markets_with_insider                           198.000                 198.000                 198.000
+detected_share                                   0.970                   0.960                   0.970
+median_delay_steps                               2.000                   2.000                   2.000
+median_lead_steps                               30.000                  30.000                  30.000
+false_positive_rate_markets                      0.275                   0.275                   0.275
+false_positive_rate_steps                        0.014                   0.014                   0.015
+
+POMCPOW: 500 iterations, depth 3, c = 1.0, leaf = belief, k_o = 4.0, alpha_o = 0.5, hold_z = 0.0, 309 ms per decision
+paired POMCPOW - QMDP                    all: -0.26 ± 0.08   insider: -0.22 ± 0.09   clean: -0.34 ± 0.16   
+paired POMCPOW - QMDP (particle filter)  all: -0.25 ± 0.08   insider: -0.21 ± 0.09   clean: -0.31 ± 0.16   

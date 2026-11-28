@@ -2,6 +2,8 @@
 
     python -m experiments.evaluate --markets 1000
     python -m experiments.evaluate --markets 300 --params calibrated
+    python -m experiments.evaluate --markets 300 --params calibrated --pomcpow 500 \
+        --out results/calibrated_pomcpow
 
 The simulator draws the same random numbers whatever the policy does, so a
 given seed produces the same market for every policy apart from our own
@@ -11,12 +13,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing
+import os
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
 
 from agent.policies import BuyAndHold, Oracle, QMDPPolicy
+from agent.pomcpow import POMCPOWPolicy
 from agent.qmdp import QMDPSolver
 from experiments import plots
 from market import sim
@@ -68,6 +73,53 @@ def run_episode(policy, params: MarketParams, seed: int) -> Episode:
     return Episode(outcome=state.outcome, onset=state.onset, reward=total,
                    prices=prices, insider=insider, trades=trades,
                    beliefs=None if beliefs is None else np.array(beliefs))
+
+
+# POMCPOW is slow, so its markets run in worker processes. The worker reads
+# the solver and settings from this global, set before the pool forks.
+_POMCPOW: dict = {}
+
+
+def _pomcpow_episode(seed: int) -> tuple[Episode, float]:
+    g = _POMCPOW
+    policy = POMCPOWPolicy(g["params"], g["solver"], iterations=g["iterations"],
+                           depth=g["depth"], exploration=g["exploration"], leaf=g["leaf"],
+                           prior_visits=g["prior_visits"], select=g["select"],
+                           hold_z=g["hold_z"], k_obs=g["k_obs"], alpha_obs=g["alpha_obs"],
+                           particles=g["particles"], seed=seed)
+    episode = run_episode(policy, g["params"], seed)
+    return episode, float(np.mean(policy.decision_seconds))
+
+
+def run_pomcpow(params: MarketParams, solver: QMDPSolver, seeds, iterations: int, depth: int,
+                exploration: float, particles: int, workers: int, leaf: str = "particle",
+                prior_visits: int = 0, select: str = "value",
+                hold_z: float = 0.0, k_obs: float = 2.0,
+                alpha_obs: float = 0.25) -> tuple[list[Episode], float]:
+    """POMCPOW on every seed, in parallel. Each market's planner is seeded with
+    the market's seed, so results do not depend on how markets are scheduled."""
+    _POMCPOW.update(params=params, solver=solver, iterations=iterations, depth=depth,
+                    exploration=exploration, particles=particles, leaf=leaf,
+                    prior_visits=prior_visits, select=select, hold_z=hold_z, k_obs=k_obs,
+                    alpha_obs=alpha_obs)
+    ctx = multiprocessing.get_context("fork")
+    with ctx.Pool(workers) as pool:
+        results = pool.map(_pomcpow_episode, list(seeds), chunksize=1)
+    episodes = [e for e, _ in results]
+    return episodes, float(np.mean([t for _, t in results]))
+
+
+def paired_difference(a: list[Episode], b: list[Episode]) -> dict:
+    """Mean of the per-market return difference a - b (same seeds), overall and split."""
+    diff = np.array([x.reward - y.reward for x, y in zip(a, b)])
+    insider = np.array([e.onset is not None for e in a])
+    out = {}
+    for key, mask in (("all", np.ones(len(diff), bool)), ("insider", insider),
+                      ("clean", ~insider)):
+        d = diff[mask]
+        out[f"mean_{key}"] = d.mean()
+        out[f"stderr_{key}"] = d.std(ddof=1) / np.sqrt(len(d))
+    return out
 
 
 def adverse_selection_loss(episode: Episode) -> float:
@@ -161,6 +213,18 @@ def main() -> None:
                              "spurious edge in insider-free markets)")
     parser.add_argument("--particles", type=int, default=2000,
                         help="particles for the particle-filter QMDP (0 to skip it)")
+    parser.add_argument("--pomcpow", type=int, default=0,
+                        help="POMCPOW tree iterations per decision (0 to skip it)")
+    parser.add_argument("--pomcpow-depth", type=int, default=3)
+    parser.add_argument("--pomcpow-c", type=float, default=1.0, help="UCB exploration constant")
+    parser.add_argument("--pomcpow-leaf", choices=["belief", "particle"], default="belief",
+                        help="leaf value: QMDP under the node's belief, or the sampled state's")
+    parser.add_argument("--pomcpow-k", type=float, default=4.0, help="observation widening k_o")
+    parser.add_argument("--pomcpow-alpha", type=float, default=0.5,
+                        help="observation widening alpha_o")
+    parser.add_argument("--pomcpow-hold-z", type=float, default=0.0,
+                        help="trade only if the best action beats HOLD by this many stderrs")
+    parser.add_argument("--workers", type=int, default=os.cpu_count() or 1)
     args = parser.parse_args()
 
     params = MarketParams() if args.params == "toy" else calibrated_params()
@@ -179,8 +243,25 @@ def main() -> None:
 
     seeds = range(args.seed * args.markets, (args.seed + 1) * args.markets)
     episodes = {p.name: [run_episode(p, params, s) for s in seeds] for p in policies}
+    pomcpow = {}
+    if args.pomcpow:
+        oracle = episodes.pop("oracle")      # keep the oracle as the last row
+        episodes["POMCPOW"], seconds = run_pomcpow(
+            params, aware, seeds, args.pomcpow, args.pomcpow_depth, args.pomcpow_c,
+            args.particles or 2000, args.workers, leaf=args.pomcpow_leaf,
+            hold_z=args.pomcpow_hold_z, k_obs=args.pomcpow_k, alpha_obs=args.pomcpow_alpha)
+        episodes["oracle"] = oracle
+        pomcpow = {"iterations": args.pomcpow, "depth": args.pomcpow_depth,
+                   "exploration": args.pomcpow_c, "leaf": args.pomcpow_leaf,
+                   "k_obs": args.pomcpow_k, "alpha_obs": args.pomcpow_alpha,
+                   "hold_z": args.pomcpow_hold_z, "seconds_per_decision": seconds,
+                   "minus_qmdp": paired_difference(episodes["POMCPOW"], episodes["QMDP"])}
+        if "QMDP (particle filter)" in episodes:
+            pomcpow["minus_qmdp_particle"] = paired_difference(
+                episodes["POMCPOW"], episodes["QMDP (particle filter)"])
     trading = {name: trading_metrics(eps) for name, eps in episodes.items()}
-    filters = [name for name in ("QMDP", "QMDP (particle filter)") if name in episodes]
+    filters = [name for name in ("QMDP", "QMDP (particle filter)", "POMCPOW")
+               if name in episodes]
     detection = {name: detection_metrics(episodes[name], args.threshold) for name in filters}
 
     print_table(trading)
@@ -188,10 +269,25 @@ def main() -> None:
     print(f"{'detection':<30}" + "".join(f"{name:>24}" for name in filters))
     for key in detection["QMDP"]:
         print(f"{key:<30}" + "".join(f"{detection[name][key]:>24.3f}" for name in filters))
+    if pomcpow:
+        print()
+        print(f"POMCPOW: {pomcpow['iterations']} iterations, depth {pomcpow['depth']}, "
+              f"c = {pomcpow['exploration']}, leaf = {pomcpow['leaf']}, "
+              f"k_o = {pomcpow['k_obs']}, alpha_o = {pomcpow['alpha_obs']}, "
+              f"hold_z = {pomcpow['hold_z']}, "
+              f"{1000 * pomcpow['seconds_per_decision']:.0f} ms per decision")
+        for key, label in (("minus_qmdp", "QMDP"), ("minus_qmdp_particle", "QMDP (particle filter)")):
+            if key in pomcpow:
+                d = pomcpow[key]
+                print(f"paired POMCPOW - {label:<24}"
+                      + "".join(f"{part}: {d[f'mean_{part}']:+.2f} ± {d[f'stderr_{part}']:.2f}   "
+                                for part in ("all", "insider", "clean")))
 
     args.out.mkdir(parents=True, exist_ok=True)
     report = {"params": asdict(params), "markets": args.markets,
               "trading": trading, "detection": detection}
+    if pomcpow:
+        report["pomcpow"] = pomcpow
     (args.out / "metrics.json").write_text(json.dumps(report, indent=2, default=float))
     unit = "step" if args.params == "toy" else "hour"
     plots.belief_traces(episodes["QMDP"], args.out / "belief_traces.png", unit=unit)
