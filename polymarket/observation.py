@@ -141,20 +141,40 @@ def copybot_wallets(orders: pd.DataFrame, max_lag: int = 30) -> tuple[set[str], 
 
 # ---------------------------------------------------------------- point-in-time features
 
-def order_features(orders: pd.DataFrame) -> pd.DataFrame:
+def wallet_history(wallets: set[str]) -> tuple[pd.DataFrame, pd.Series]:
+    """The scanned history of `wallets` in the format `point_in_time_features` takes,
+    plus the market categories."""
     categories = market_categories()
     history = pd.read_parquet(WALLET_MARKETS)
-    history = history[history["wallet"].isin(set(orders["wallet"]))]
+    history = history[history["wallet"].isin(wallets)]
     resolved = pd.read_parquet(MARKET_LAST_FILL).set_index("market_id")["last_fill"]
     outcome_prices = duckdb.execute(
         f"select id, outcome_prices from '{markets_path()}' where id in "
         f"(select unnest($ids))", {"ids": history["market_id"].unique().tolist()}).df()
     outcomes = outcome_prices.set_index("id")["outcome_prices"].map(_outcome)
-
     history = history.assign(
         category=history["market_id"].map(categories).fillna("other"),
         resolved=history["market_id"].map(resolved),
         outcome=history["market_id"].map(outcomes))
+    return history, categories
+
+
+def order_features(orders: pd.DataFrame) -> pd.DataFrame:
+    history, categories = wallet_history(set(orders["wallet"]))
+    return point_in_time_features(orders, history, categories)
+
+
+def point_in_time_features(orders: pd.DataFrame, history: pd.DataFrame,
+                           categories: pd.Series) -> pd.DataFrame:
+    """Wallet features of each order from the wallet's activity before it.
+
+    `orders`: wallet, market_id, time (UTC), contracts. `history`: one row per
+    (wallet, market) with first_fill, longshot_yes, longshot_no and resolved as
+    unix seconds (NaN if never), category, and outcome (1, 0 or NaN). Only rows
+    from other markets with first_fill before the order count, and a longshot
+    bet only once its market resolved before the order. Any history source in
+    this format works (the Hugging Face scan, or a later API loader).
+    """
     o = orders.assign(oid=np.arange(len(orders)),
                       t=epoch_seconds(orders["time"]),
                       category=orders["market_id"].map(categories).fillna("other"))

@@ -1,0 +1,2089 @@
+{
+  "538932": {
+    "role": "calibration",
+    "question": "Will Zohran Mamdani win the 2025 NYC mayoral election?",
+    "outcome": 1,
+    "onset": null,
+    "reveal": "2025-10-26 17:00:00+00:00",
+    "scheduled_close": "2025-11-05 02:00:00+00:00",
+    "insider_drift": 0.02544378368126914,
+    "insider_rate": 0.7929292929292929,
+    "clock_multiplier": [
+      4.435047249932851,
+      4.435047249932851,
+      4.435047249932851,
+      2.7012304354691032,
+      1.0,
+      0.5010840393231221,
+      0.059423094086822795
+    ],
+    "flagged_orders_observed": 0,
+    "windows": {
+      "24": {
+        "start": "2025-10-25 17:00:00+00:00",
+        "hours": 24,
+        "returns": {
+          "buy-and-hold": 0.17368143596816665,
+          "QMDP (insider-blind)": -0.3426278760862971,
+          "QMDP": 0.28884578204356615,
+          "QMDP (particle filter)": 0.2931460660091352
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 0.0,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 2,
+          "QMDP": 7,
+          "QMDP (particle filter)": 8
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 24,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "flagged_share": 0.0,
+            "any_flag": false
+          },
+          "QMDP": {
+            "hours": 24,
+            "max_prob": 0.9999999999947506,
+            "final_prob": 0.9999999999947506,
+            "flagged_share": 0.625,
+            "any_flag": true
+          },
+          "QMDP (particle filter)": {
+            "hours": 24,
+            "max_prob": 0.9999999999937215,
+            "final_prob": 0.9999999999937215,
+            "flagged_share": 0.625,
+            "any_flag": true
+          }
+        }
+      },
+      "72": {
+        "start": "2025-10-23 17:00:00+00:00",
+        "hours": 72,
+        "returns": {
+          "buy-and-hold": 0.22759053328904422,
+          "QMDP (insider-blind)": -0.45682028540923625,
+          "QMDP": 0.32325994487176235,
+          "QMDP (particle filter)": 0.3287873803545409
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 0.0,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 2,
+          "QMDP": 19,
+          "QMDP (particle filter)": 19
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 72,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "flagged_share": 0.0,
+            "any_flag": false
+          },
+          "QMDP": {
+            "hours": 72,
+            "max_prob": 1.0,
+            "final_prob": 1.0,
+            "flagged_share": 0.6666666666666666,
+            "any_flag": true
+          },
+          "QMDP (particle filter)": {
+            "hours": 72,
+            "max_prob": 1.0000000000000377,
+            "final_prob": 1.0000000000000377,
+            "flagged_share": 0.6666666666666666,
+            "any_flag": true
+          }
+        }
+      },
+      "168": {
+        "start": "2025-10-19 17:00:00+00:00",
+        "hours": 168,
+        "returns": {
+          "buy-and-hold": 0.23957084495007486,
+          "QMDP (insider-blind)": -0.48085971371581593,
+          "QMDP": 0.22872769030651874,
+          "QMDP (particle filter)": 0.19959796431622756
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 0.0,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 2,
+          "QMDP": 27,
+          "QMDP (particle filter)": 29
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 168,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "flagged_share": 0.0,
+            "any_flag": false
+          },
+          "QMDP": {
+            "hours": 168,
+            "max_prob": 1.0000000000000002,
+            "final_prob": 1.0,
+            "flagged_share": 0.9404761904761905,
+            "any_flag": true
+          },
+          "QMDP (particle filter)": {
+            "hours": 168,
+            "max_prob": 1.0000000000000553,
+            "final_prob": 1.0000000000000207,
+            "flagged_share": 0.9404761904761905,
+            "any_flag": true
+          }
+        }
+      }
+    }
+  },
+  "570361": {
+    "role": "calibration",
+    "question": "Fed decreases interest rates by 25 bps after December 2025 meeting?",
+    "outcome": 1,
+    "onset": null,
+    "reveal": "2025-12-03 18:00:00+00:00",
+    "scheduled_close": "2025-12-10 19:00:00+00:00",
+    "insider_drift": 0.02544378368126914,
+    "insider_rate": 0.7929292929292929,
+    "clock_multiplier": [
+      4.446092804060216,
+      4.446092804060216,
+      4.446092804060216,
+      2.7080749428034268,
+      1.0,
+      0.5039363937050727,
+      0.050538868846829996
+    ],
+    "flagged_orders_observed": 0,
+    "windows": {
+      "24": {
+        "start": "2025-12-02 18:00:00+00:00",
+        "hours": 24,
+        "returns": {
+          "buy-and-hold": 0.26952243910668816,
+          "QMDP (insider-blind)": -0.5109081801091868,
+          "QMDP": -0.43163730919597576,
+          "QMDP (particle filter)": -0.44191805104353676
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 0.0,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 2,
+          "QMDP": 15,
+          "QMDP (particle filter)": 13
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 24,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "flagged_share": 0.0,
+            "any_flag": false
+          },
+          "QMDP": {
+            "hours": 24,
+            "max_prob": 0.21536576471930696,
+            "final_prob": 0.02668742016241571,
+            "flagged_share": 0.0,
+            "any_flag": false
+          },
+          "QMDP (particle filter)": {
+            "hours": 24,
+            "max_prob": 0.2465000000000002,
+            "final_prob": 0.031001189867443102,
+            "flagged_share": 0.0,
+            "any_flag": false
+          }
+        }
+      },
+      "72": {
+        "start": "2025-11-30 18:00:00+00:00",
+        "hours": 72,
+        "returns": {
+          "buy-and-hold": 0.3893404598700716,
+          "QMDP (insider-blind)": -0.7510030017677138,
+          "QMDP": 0.6279449512555395,
+          "QMDP (particle filter)": 0.6279449512555395
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 0.0,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 3,
+          "QMDP": 8,
+          "QMDP (particle filter)": 8
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 72,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "flagged_share": 0.0,
+            "any_flag": false
+          },
+          "QMDP": {
+            "hours": 72,
+            "max_prob": 0.9999995154614146,
+            "final_prob": 0.4210103640346772,
+            "flagged_share": 0.6666666666666666,
+            "any_flag": true
+          },
+          "QMDP (particle filter)": {
+            "hours": 72,
+            "max_prob": 0.9999994189169432,
+            "final_prob": 0.39514279359287163,
+            "flagged_share": 0.625,
+            "any_flag": true
+          }
+        }
+      },
+      "168": {
+        "start": "2025-11-26 18:00:00+00:00",
+        "hours": 168,
+        "returns": {
+          "buy-and-hold": 0.5091771145121164,
+          "QMDP (insider-blind)": -1.0210984726855408,
+          "QMDP": 0.5740147326257956,
+          "QMDP (particle filter)": 0.5840190773271869
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 0.0,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 4,
+          "QMDP": 30,
+          "QMDP (particle filter)": 30
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 168,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "flagged_share": 0.0,
+            "any_flag": false
+          },
+          "QMDP": {
+            "hours": 168,
+            "max_prob": 0.9999995171617518,
+            "final_prob": 0.42183523284460944,
+            "flagged_share": 0.2857142857142857,
+            "any_flag": true
+          },
+          "QMDP (particle filter)": {
+            "hours": 168,
+            "max_prob": 0.999999528792874,
+            "final_prob": 0.4359855479520908,
+            "flagged_share": 0.2916666666666667,
+            "any_flag": true
+          }
+        }
+      }
+    }
+  },
+  "1269423": {
+    "role": "calibration",
+    "question": "Seahawks vs. Patriots",
+    "outcome": 1,
+    "onset": null,
+    "reveal": "2026-02-09 02:00:00+00:00",
+    "scheduled_close": "2026-02-08 23:30:00+00:00",
+    "insider_drift": 0.02544378368126914,
+    "insider_rate": 0.7929292929292929,
+    "clock_multiplier": [
+      2.6801894298112305,
+      2.6801894298112305,
+      2.6801894298112305,
+      2.7269594884509902,
+      1.0,
+      0.5076044539997622,
+      0.04485884848261306
+    ],
+    "flagged_orders_observed": 0,
+    "windows": {
+      "24": {
+        "start": "2026-02-08 02:00:00+00:00",
+        "hours": 24,
+        "returns": {
+          "buy-and-hold": 1.2777435555972518,
+          "QMDP (insider-blind)": -0.0002821873812139941,
+          "QMDP": -1.9225405752427456,
+          "QMDP (particle filter)": -1.990070461121304
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 0.0,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 2,
+          "QMDP": 2,
+          "QMDP (particle filter)": 5
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 24,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "flagged_share": 0.0,
+            "any_flag": false
+          },
+          "QMDP": {
+            "hours": 24,
+            "max_prob": 1.0,
+            "final_prob": 1.0,
+            "flagged_share": 0.9166666666666666,
+            "any_flag": true
+          },
+          "QMDP (particle filter)": {
+            "hours": 24,
+            "max_prob": 1.0000000000000526,
+            "final_prob": 0.9999999999999972,
+            "flagged_share": 0.9166666666666666,
+            "any_flag": true
+          }
+        }
+      },
+      "72": {
+        "start": "2026-02-06 02:00:00+00:00",
+        "hours": 72,
+        "returns": {
+          "buy-and-hold": 1.2777435555972518,
+          "QMDP (insider-blind)": -0.0002821873812139941,
+          "QMDP": -1.9453853914164085,
+          "QMDP (particle filter)": -1.9336807660283064
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 0.0,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 2,
+          "QMDP": 14,
+          "QMDP (particle filter)": 7
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 72,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "flagged_share": 0.0,
+            "any_flag": false
+          },
+          "QMDP": {
+            "hours": 72,
+            "max_prob": 1.0,
+            "final_prob": 1.0,
+            "flagged_share": 0.4722222222222222,
+            "any_flag": true
+          },
+          "QMDP (particle filter)": {
+            "hours": 72,
+            "max_prob": 1.0000000000000275,
+            "final_prob": 1.0000000000000273,
+            "flagged_share": 0.4861111111111111,
+            "any_flag": true
+          }
+        }
+      },
+      "168": {
+        "start": "2026-02-02 02:00:00+00:00",
+        "hours": 168,
+        "returns": {
+          "buy-and-hold": 1.2777435555972518,
+          "QMDP (insider-blind)": -0.0002821873812139941,
+          "QMDP": -2.1102389425275554,
+          "QMDP (particle filter)": -2.0757597968422914
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 0.0,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 2,
+          "QMDP": 48,
+          "QMDP (particle filter)": 47
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 168,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "flagged_share": 0.0,
+            "any_flag": false
+          },
+          "QMDP": {
+            "hours": 168,
+            "max_prob": 1.0,
+            "final_prob": 1.0,
+            "flagged_share": 0.22023809523809523,
+            "any_flag": true
+          },
+          "QMDP (particle filter)": {
+            "hours": 168,
+            "max_prob": 1.000000000000022,
+            "final_prob": 1.0000000000000218,
+            "flagged_share": 0.21428571428571427,
+            "any_flag": true
+          }
+        }
+      }
+    }
+  },
+  "916440": {
+    "role": "incident",
+    "question": "Maduro out by January 31, 2026?",
+    "outcome": 1,
+    "onset": "2025-12-31 00:00:00+00:00",
+    "reveal": "2026-01-03 06:00:00+00:00",
+    "scheduled_close": "2026-02-01 05:00:00+00:00",
+    "insider_drift": 0.03384545444846711,
+    "insider_rate": 0.8888888888888888,
+    "clock_multiplier": [
+      4.453346033441804,
+      4.453346033441804,
+      4.453346033441804,
+      2.712571481935143,
+      1.0,
+      0.5058146646102215,
+      0.04470424726191598
+    ],
+    "flagged_orders_observed": 7,
+    "windows": {
+      "24": {
+        "start": "2026-01-02 06:00:00+00:00",
+        "hours": 24,
+        "returns": {
+          "buy-and-hold": -2.820328850597325,
+          "QMDP (insider-blind)": 5.6393411719893525,
+          "QMDP": 5.589217351944349,
+          "QMDP (particle filter)": 5.5090729151891615
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 2.820328850597325,
+          "QMDP (insider-blind)": 0.0,
+          "QMDP": 0.950030790419404,
+          "QMDP (particle filter)": 0.950030790419404
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 2,
+          "QMDP": 4,
+          "QMDP (particle filter)": 4
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 24,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 24,
+            "max_prob": 0.9999992412724826,
+            "final_prob": 0.9999992412724826,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": true,
+            "hours_onset_to_flag": 20.0,
+            "hours_flag_to_reveal": 4.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 24,
+            "max_prob": 0.9999983856317015,
+            "final_prob": 0.9999983856317015,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": true,
+            "hours_onset_to_flag": 20.0,
+            "hours_flag_to_reveal": 4.0
+          }
+        }
+      },
+      "72": {
+        "start": "2025-12-31 06:00:00+00:00",
+        "hours": 72,
+        "returns": {
+          "buy-and-hold": -2.760429155049925,
+          "QMDP (insider-blind)": 5.459044523428277,
+          "QMDP": 5.309808934225625,
+          "QMDP (particle filter)": -2.9339207238061835
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 2.7604291550499247,
+          "QMDP (insider-blind)": 0.0,
+          "QMDP": 26.083999932028142,
+          "QMDP (particle filter)": 18.59245310476381
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 2,
+          "QMDP": 23,
+          "QMDP (particle filter)": 23
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 72,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 72,
+            "max_prob": 0.9999993310486109,
+            "final_prob": 0.9999993310486109,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": true,
+            "hours_onset_to_flag": 1.0,
+            "hours_flag_to_reveal": 71.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 72,
+            "max_prob": 0.9998107598784702,
+            "final_prob": 0.0005271676105601384,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": true,
+            "hours_onset_to_flag": 1.0,
+            "hours_flag_to_reveal": 71.0
+          }
+        }
+      },
+      "168": {
+        "start": "2025-12-27 06:00:00+00:00",
+        "hours": 168,
+        "returns": {
+          "buy-and-hold": -2.580702123565331,
+          "QMDP (insider-blind)": 5.18893005898774,
+          "QMDP": 5.408876474841318,
+          "QMDP (particle filter)": 5.393455900196152
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 0.0,
+          "QMDP": 11.401660743671258,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 3,
+          "QMDP": 39,
+          "QMDP (particle filter)": 42
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 168,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 90,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 168,
+            "max_prob": 0.9999999999999994,
+            "final_prob": 0.9999999654480637,
+            "onset_in_window": true,
+            "pre_onset_hours": 90,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.13333333333333333,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 78.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 168,
+            "max_prob": 1.000000000000052,
+            "final_prob": 1.000000000000027,
+            "onset_in_window": true,
+            "pre_onset_hours": 90,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.044444444444444446,
+            "detected": true,
+            "hours_onset_to_flag": 2.0,
+            "hours_flag_to_reveal": 76.0
+          }
+        }
+      }
+    }
+  },
+  "560868": {
+    "role": "incident",
+    "question": "Will Mar\u00eda Corina Machado win the Nobel Peace Prize in 2025?",
+    "outcome": 1,
+    "onset": "2025-10-09 20:00:00+00:00",
+    "reveal": "2025-10-10 06:00:00+00:00",
+    "scheduled_close": "2025-10-10 09:00:00+00:00",
+    "insider_drift": 0.01704211291407117,
+    "insider_rate": 0.696969696969697,
+    "clock_multiplier": [
+      4.400546411210136,
+      4.400546411210136,
+      4.400546411210136,
+      2.7073415953171014,
+      1.0,
+      0.5064104308964563,
+      0.04468498650986522
+    ],
+    "flagged_orders_observed": 6,
+    "windows": {
+      "24": {
+        "start": "2025-10-09 06:00:00+00:00",
+        "hours": 24,
+        "returns": {
+          "buy-and-hold": -2.970057718166122,
+          "QMDP (insider-blind)": 3.231882089272256,
+          "QMDP": 5.757735023423873,
+          "QMDP (particle filter)": 5.757735023423873
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 2.708002254126908,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 9,
+          "QMDP": 9,
+          "QMDP (particle filter)": 9
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 24,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 14,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 24,
+            "max_prob": 1.0,
+            "final_prob": 1.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 14,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.14285714285714285,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 10.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 24,
+            "max_prob": 1.0000000000000362,
+            "final_prob": 1.0000000000000362,
+            "onset_in_window": true,
+            "pre_onset_hours": 14,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.14285714285714285,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 10.0
+          }
+        }
+      },
+      "72": {
+        "start": "2025-10-07 06:00:00+00:00",
+        "hours": 72,
+        "returns": {
+          "buy-and-hold": -2.970057718166122,
+          "QMDP (insider-blind)": 3.231882089272256,
+          "QMDP": 5.757735023423873,
+          "QMDP (particle filter)": 2.434504971911389
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 2.708002254126908,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 4.129845456131501
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 9,
+          "QMDP": 9,
+          "QMDP (particle filter)": 14
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 72,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 62,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 72,
+            "max_prob": 1.0,
+            "final_prob": 1.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 62,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.03225806451612903,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 10.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 72,
+            "max_prob": 1.000000000000032,
+            "final_prob": 0.9999999999999456,
+            "onset_in_window": true,
+            "pre_onset_hours": 62,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.04838709677419355,
+            "detected": true,
+            "hours_onset_to_flag": 1.0,
+            "hours_flag_to_reveal": 9.0
+          }
+        }
+      },
+      "168": {
+        "start": "2025-10-03 06:00:00+00:00",
+        "hours": 168,
+        "returns": {
+          "buy-and-hold": -2.970057718166122,
+          "QMDP (insider-blind)": 3.231882089272256,
+          "QMDP": 5.757735023423873,
+          "QMDP (particle filter)": 4.4055185908548395
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 2.708002254126908,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 9,
+          "QMDP": 9,
+          "QMDP (particle filter)": 10
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 168,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 158,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 168,
+            "max_prob": 1.0,
+            "final_prob": 1.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 158,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.012658227848101266,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 10.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 168,
+            "max_prob": 1.0000000000000249,
+            "final_prob": 0.9999999999999797,
+            "onset_in_window": true,
+            "pre_onset_hours": 158,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.012658227848101266,
+            "detected": true,
+            "hours_onset_to_flag": 1.0,
+            "hours_flag_to_reveal": 9.0
+          }
+        }
+      }
+    }
+  },
+  "532742": {
+    "role": "incident",
+    "question": "Israel military action against Iran before July?",
+    "outcome": 1,
+    "onset": "2025-06-11 11:00:00+00:00",
+    "reveal": "2025-06-12 20:00:00+00:00",
+    "scheduled_close": "2025-07-01 04:00:00+00:00",
+    "insider_drift": 0.01704211291407117,
+    "insider_rate": 0.8888888888888888,
+    "clock_multiplier": [
+      4.4561090750419154,
+      4.4561090750419154,
+      4.4561090750419154,
+      2.714284822029102,
+      1.0,
+      0.5065313040789491,
+      0.04248135675306677
+    ],
+    "flagged_orders_observed": 5,
+    "windows": {
+      "24": {
+        "start": "2025-06-11 20:00:00+00:00",
+        "hours": 24,
+        "returns": {
+          "buy-and-hold": -2.5540507973427324,
+          "QMDP (insider-blind)": 0.0,
+          "QMDP": 1.0914604454601395,
+          "QMDP (particle filter)": 1.2482156274098557
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 2.554050797342733,
+          "QMDP (insider-blind)": 0.0,
+          "QMDP": 8.257416284419966,
+          "QMDP (particle filter)": 9.099679682742108
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 0,
+          "QMDP": 13,
+          "QMDP (particle filter)": 14
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 24,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 24,
+            "max_prob": 0.9999999951862969,
+            "final_prob": 0.9999999951862969,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": true,
+            "hours_onset_to_flag": 12.0,
+            "hours_flag_to_reveal": 12.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 24,
+            "max_prob": 1.0000000000000224,
+            "final_prob": 0.9999999999999976,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": true,
+            "hours_onset_to_flag": 12.0,
+            "hours_flag_to_reveal": 12.0
+          }
+        }
+      },
+      "72": {
+        "start": "2025-06-09 20:00:00+00:00",
+        "hours": 72,
+        "returns": {
+          "buy-and-hold": -2.281063889017454,
+          "QMDP (insider-blind)": 0.6992125242547766,
+          "QMDP": 3.590781795572303,
+          "QMDP (particle filter)": 3.590781795572303
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 0.9403183745833904,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 6,
+          "QMDP": 5,
+          "QMDP (particle filter)": 5
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 72,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 39,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 72,
+            "max_prob": 1.0,
+            "final_prob": 1.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 39,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.5128205128205128,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 33.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 72,
+            "max_prob": 1.0000000000000362,
+            "final_prob": 1.0000000000000362,
+            "onset_in_window": true,
+            "pre_onset_hours": 39,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.5128205128205128,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 33.0
+          }
+        }
+      },
+      "168": {
+        "start": "2025-06-05 20:00:00+00:00",
+        "hours": 168,
+        "returns": {
+          "buy-and-hold": -2.341000856670645,
+          "QMDP (insider-blind)": 0.9683626533817193,
+          "QMDP": 3.6777158623501016,
+          "QMDP (particle filter)": 3.6779072725463013
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 0.9403183745833904,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 14,
+          "QMDP": 17,
+          "QMDP (particle filter)": 15
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 168,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 135,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 168,
+            "max_prob": 1.0,
+            "final_prob": 1.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 135,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.22962962962962963,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 33.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 168,
+            "max_prob": 1.000000000000037,
+            "final_prob": 1.0000000000000362,
+            "onset_in_window": true,
+            "pre_onset_hours": 135,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.22962962962962963,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 33.0
+          }
+        }
+      }
+    }
+  },
+  "554010": {
+    "role": "incident",
+    "question": "US military action against Iran by Saturday?",
+    "outcome": 1,
+    "onset": "2025-06-21 08:00:00+00:00",
+    "reveal": "2025-06-21 17:00:00+00:00",
+    "scheduled_close": "2025-06-22 04:00:00+00:00",
+    "insider_drift": 0.03384545444846711,
+    "insider_rate": 0.696969696969697,
+    "clock_multiplier": [
+      4.3126740187618005,
+      4.3126740187618005,
+      4.3126740187618005,
+      2.73624702929976,
+      1.0,
+      0.5058215750284173,
+      0.04470482029067662
+    ],
+    "flagged_orders_observed": 5,
+    "windows": {
+      "24": {
+        "start": "2025-06-20 17:00:00+00:00",
+        "hours": 24,
+        "returns": {
+          "buy-and-hold": -2.790379584928634,
+          "QMDP (insider-blind)": 5.489094159820818,
+          "QMDP": 5.582516144380154,
+          "QMDP (particle filter)": 5.582516144380154
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 0.0,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 2,
+          "QMDP": 9,
+          "QMDP (particle filter)": 9
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 24,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 15,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 24,
+            "max_prob": 1.0,
+            "final_prob": 1.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 15,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.3333333333333333,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 9.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 24,
+            "max_prob": 1.0000000000000362,
+            "final_prob": 1.0000000000000362,
+            "onset_in_window": true,
+            "pre_onset_hours": 15,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.3333333333333333,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 9.0
+          }
+        }
+      },
+      "72": {
+        "start": "2025-06-19 19:00:00+00:00",
+        "hours": 46,
+        "returns": {
+          "buy-and-hold": -2.940114272529428,
+          "QMDP (insider-blind)": 5.729505293411428,
+          "QMDP": 5.333825006558786,
+          "QMDP (particle filter)": 5.1143142971380975
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 0.0,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 2,
+          "QMDP": 23,
+          "QMDP (particle filter)": 29
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 46,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 37,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 46,
+            "max_prob": 1.0,
+            "final_prob": 1.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 37,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.43243243243243246,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 9.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 46,
+            "max_prob": 1.0000000000000362,
+            "final_prob": 1.0000000000000362,
+            "onset_in_window": true,
+            "pre_onset_hours": 37,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.2702702702702703,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 9.0
+          }
+        }
+      },
+      "168": {
+        "start": "2025-06-19 19:00:00+00:00",
+        "hours": 46,
+        "returns": {
+          "buy-and-hold": -2.940114272529428,
+          "QMDP (insider-blind)": 5.729505293411428,
+          "QMDP": 5.333825006558786,
+          "QMDP (particle filter)": 5.1143142971380975
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 0.0,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 2,
+          "QMDP": 23,
+          "QMDP (particle filter)": 29
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 46,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 37,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 46,
+            "max_prob": 1.0,
+            "final_prob": 1.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 37,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.43243243243243246,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 9.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 46,
+            "max_prob": 1.0000000000000362,
+            "final_prob": 1.0000000000000362,
+            "onset_in_window": true,
+            "pre_onset_hours": 37,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.2702702702702703,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 9.0
+          }
+        }
+      }
+    }
+  },
+  "635246": {
+    "role": "incident",
+    "question": "Will d4vd be the #1 searched person on Google this year?",
+    "outcome": 1,
+    "onset": "2025-11-28 14:00:00+00:00",
+    "reveal": "2025-12-04 03:00:00+00:00",
+    "scheduled_close": "2025-12-31 00:00:00+00:00",
+    "insider_drift": 0.01704211291407117,
+    "insider_rate": 0.8888888888888888,
+    "clock_multiplier": [
+      4.453346033441802,
+      4.453346033441802,
+      4.453346033441802,
+      2.7125714819351416,
+      1.0,
+      0.5058146646102217,
+      0.04470424726191599
+    ],
+    "flagged_orders_observed": 5,
+    "windows": {
+      "24": {
+        "start": "2025-12-03 03:00:00+00:00",
+        "hours": 24,
+        "returns": {
+          "buy-and-hold": -2.784389592091866,
+          "QMDP (insider-blind)": 5.486088815940409,
+          "QMDP": 5.514451039897828,
+          "QMDP (particle filter)": 5.514451039897828
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 2.7843895920918658,
+          "QMDP (insider-blind)": 0.0,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 2,
+          "QMDP": 4,
+          "QMDP (particle filter)": 4
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 24,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 24,
+            "max_prob": 0.9808687490786394,
+            "final_prob": 0.23933957550989535,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": true,
+            "hours_onset_to_flag": 14.0,
+            "hours_flag_to_reveal": 10.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 24,
+            "max_prob": 0.982558243119817,
+            "final_prob": 0.24885826459854132,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": true,
+            "hours_onset_to_flag": 14.0,
+            "hours_flag_to_reveal": 10.0
+          }
+        }
+      },
+      "72": {
+        "start": "2025-12-01 03:00:00+00:00",
+        "hours": 72,
+        "returns": {
+          "buy-and-hold": -2.8562664327381047,
+          "QMDP (insider-blind)": 5.711466196664119,
+          "QMDP": 5.704640103063728,
+          "QMDP (particle filter)": 5.704573856458989
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 2.8562664327381047,
+          "QMDP (insider-blind)": 0.0,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.9460331137234353
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 2,
+          "QMDP": 4,
+          "QMDP (particle filter)": 6
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 72,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 72,
+            "max_prob": 0.9808687988263645,
+            "final_prob": 0.2393400101781629,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": true,
+            "hours_onset_to_flag": 62.0,
+            "hours_flag_to_reveal": 10.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 72,
+            "max_prob": 0.9659548646079089,
+            "final_prob": 0.1693550762117621,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": true,
+            "hours_onset_to_flag": 62.0,
+            "hours_flag_to_reveal": 10.0
+          }
+        }
+      },
+      "168": {
+        "start": "2025-11-27 03:00:00+00:00",
+        "hours": 168,
+        "returns": {
+          "buy-and-hold": -2.970057718166122,
+          "QMDP (insider-blind)": 5.939884343399164,
+          "QMDP": 5.939884343399164,
+          "QMDP (particle filter)": 5.939884343399164
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 0.0,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 2,
+          "QMDP": 2,
+          "QMDP (particle filter)": 2
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 168,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 35,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 168,
+            "max_prob": 0.9976406721101787,
+            "final_prob": 0.23934001017816395,
+            "onset_in_window": true,
+            "pre_onset_hours": 35,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": true,
+            "hours_onset_to_flag": 34.0,
+            "hours_flag_to_reveal": 99.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 168,
+            "max_prob": 0.9958190125640316,
+            "final_prob": 0.2824392168767385,
+            "onset_in_window": true,
+            "pre_onset_hours": 35,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": true,
+            "hours_onset_to_flag": 34.0,
+            "hours_flag_to_reveal": 99.0
+          }
+        }
+      }
+    }
+  },
+  "1198423": {
+    "role": "incident",
+    "question": "US strikes Iran by February 28, 2026?",
+    "outcome": 1,
+    "onset": "2026-02-25 21:00:00+00:00",
+    "reveal": "2026-02-28 06:00:00+00:00",
+    "scheduled_close": "2026-03-01 05:00:00+00:00",
+    "insider_drift": 0.03384545444846711,
+    "insider_rate": 0.696969696969697,
+    "clock_multiplier": [
+      3.669634387793693,
+      3.669634387793693,
+      3.669634387793693,
+      2.233574157517803,
+      1.0,
+      0.32070852728433197,
+      0.023962755563832948
+    ],
+    "flagged_orders_observed": 28,
+    "windows": {
+      "24": {
+        "start": "2026-02-27 06:00:00+00:00",
+        "hours": 24,
+        "returns": {
+          "buy-and-hold": -2.820328850597325,
+          "QMDP (insider-blind)": 5.828719673521835,
+          "QMDP": 5.248757897432782,
+          "QMDP (particle filter)": 5.248757897432782
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 2.820328850597325,
+          "QMDP (insider-blind)": 2.300347098173699,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 8,
+          "QMDP": 2,
+          "QMDP (particle filter)": 2
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 24,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 24,
+            "max_prob": 1.0,
+            "final_prob": 1.0,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": true,
+            "hours_onset_to_flag": 4.0,
+            "hours_flag_to_reveal": 20.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 24,
+            "max_prob": 1.0000000000000362,
+            "final_prob": 1.0000000000000362,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": true,
+            "hours_onset_to_flag": 4.0,
+            "hours_flag_to_reveal": 20.0
+          }
+        }
+      },
+      "72": {
+        "start": "2026-02-25 06:00:00+00:00",
+        "hours": 72,
+        "returns": {
+          "buy-and-hold": -2.6406157920771163,
+          "QMDP (insider-blind)": 5.528236178699,
+          "QMDP": 5.045367849156918,
+          "QMDP (particle filter)": 5.004455247511498
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 2.300347098173699,
+          "QMDP": 19.324717901946677,
+          "QMDP (particle filter)": 22.085147056996604
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 8,
+          "QMDP": 23,
+          "QMDP (particle filter)": 25
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 72,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 15,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 72,
+            "max_prob": 1.0,
+            "final_prob": 1.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 15,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.13333333333333333,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 57.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 72,
+            "max_prob": 1.0000000000000457,
+            "final_prob": 1.0000000000000362,
+            "onset_in_window": true,
+            "pre_onset_hours": 15,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.06666666666666667,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 57.0
+          }
+        }
+      },
+      "168": {
+        "start": "2026-02-21 06:00:00+00:00",
+        "hours": 168,
+        "returns": {
+          "buy-and-hold": -2.400933163408417,
+          "QMDP (insider-blind)": 5.148382816762883,
+          "QMDP": 4.829585355775674,
+          "QMDP (particle filter)": 4.780023961593031
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 2.300347098173699,
+          "QMDP": 8.282144373448377,
+          "QMDP (particle filter)": 8.282144373448377
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 16,
+          "QMDP": 49,
+          "QMDP (particle filter)": 50
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 168,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 111,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 168,
+            "max_prob": 1.0,
+            "final_prob": 1.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 111,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.36936936936936937,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 57.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 168,
+            "max_prob": 1.0000000000000362,
+            "final_prob": 1.0000000000000326,
+            "onset_in_window": true,
+            "pre_onset_hours": 111,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.36936936936936937,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 57.0
+          }
+        }
+      }
+    }
+  },
+  "1419011": {
+    "role": "incident",
+    "question": "Will Axiom be accused of insider trading?",
+    "outcome": 1,
+    "onset": "2026-02-24 02:00:00+00:00",
+    "reveal": "2026-02-26 13:00:00+00:00",
+    "scheduled_close": "2026-04-16 00:40:43+00:00",
+    "insider_drift": 0.03384545444846711,
+    "insider_rate": 0.8888888888888888,
+    "clock_multiplier": [
+      4.453346033441806,
+      4.453346033441806,
+      4.453346033441806,
+      2.7125714819351434,
+      1.0,
+      0.5058146646102215,
+      0.04470424726191598
+    ],
+    "flagged_orders_observed": 5,
+    "windows": {
+      "24": {
+        "start": "2026-02-25 13:00:00+00:00",
+        "hours": 24,
+        "returns": {
+          "buy-and-hold": -2.574710500492346,
+          "QMDP (insider-blind)": 1.8590327579853394,
+          "QMDP": 4.932247181543147,
+          "QMDP (particle filter)": 4.932247181543147
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 2.5747105004923463,
+          "QMDP (insider-blind)": 4.155805075105972,
+          "QMDP": 8.11746091607078,
+          "QMDP (particle filter)": 8.11746091607078
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 10,
+          "QMDP": 7,
+          "QMDP (particle filter)": 7
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 24,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 24,
+            "max_prob": 1.0,
+            "final_prob": 0.9999999999999999,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": true,
+            "hours_onset_to_flag": 2.0,
+            "hours_flag_to_reveal": 22.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 24,
+            "max_prob": 1.000000000000051,
+            "final_prob": 0.9999999999999789,
+            "onset_in_window": false,
+            "pre_onset_hours": 0,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": NaN,
+            "detected": true,
+            "hours_onset_to_flag": 2.0,
+            "hours_flag_to_reveal": 22.0
+          }
+        }
+      },
+      "72": {
+        "start": "2026-02-23 17:00:00+00:00",
+        "hours": 68,
+        "returns": {
+          "buy-and-hold": -2.940114272529428,
+          "QMDP (insider-blind)": 2.5338232999158876,
+          "QMDP": 5.5147293219758815,
+          "QMDP (particle filter)": 5.058733410964319
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 4.155805075105972,
+          "QMDP": 5.521715218398452,
+          "QMDP (particle filter)": 5.521715218398452
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 9,
+          "QMDP": 6,
+          "QMDP (particle filter)": 9
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 68,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 9,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 68,
+            "max_prob": 1.0000000000000002,
+            "final_prob": 1.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 9,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.7777777777777778,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 59.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 68,
+            "max_prob": 1.0000000000000473,
+            "final_prob": 1.000000000000014,
+            "onset_in_window": true,
+            "pre_onset_hours": 9,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.7777777777777778,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 59.0
+          }
+        }
+      },
+      "168": {
+        "start": "2026-02-23 17:00:00+00:00",
+        "hours": 68,
+        "returns": {
+          "buy-and-hold": -2.940114272529428,
+          "QMDP (insider-blind)": 2.5338232999158876,
+          "QMDP": 5.5147293219758815,
+          "QMDP (particle filter)": 5.058733410964319
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 4.155805075105972,
+          "QMDP": 5.521715218398452,
+          "QMDP (particle filter)": 5.521715218398452
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 9,
+          "QMDP": 6,
+          "QMDP (particle filter)": 9
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 68,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 9,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 68,
+            "max_prob": 1.0000000000000002,
+            "final_prob": 1.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 9,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.7777777777777778,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 59.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 68,
+            "max_prob": 1.0000000000000473,
+            "final_prob": 1.000000000000014,
+            "onset_in_window": true,
+            "pre_onset_hours": 9,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.7777777777777778,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 59.0
+          }
+        }
+      }
+    }
+  },
+  "1706788": {
+    "role": "incident",
+    "question": "US x Iran ceasefire by April 7?",
+    "outcome": 1,
+    "onset": "2026-04-07 10:00:00+00:00",
+    "reveal": "2026-04-07 22:00:00+00:00",
+    "scheduled_close": "2026-04-08 04:00:00+00:00",
+    "insider_drift": 0.01704211291407117,
+    "insider_rate": 0.696969696969697,
+    "clock_multiplier": [
+      8.871631201446348,
+      8.871631201446348,
+      8.871631201446348,
+      2.9072878118742134,
+      1.0,
+      0.6017816761569513,
+      0.05306816035830481
+    ],
+    "flagged_orders_observed": 11,
+    "windows": {
+      "24": {
+        "start": "2026-04-06 22:00:00+00:00",
+        "hours": 24,
+        "returns": {
+          "buy-and-hold": -2.940114272529428,
+          "QMDP (insider-blind)": 5.173623688512135,
+          "QMDP": 5.768673466018219,
+          "QMDP (particle filter)": 5.703736323466822
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 0.7001361481281966,
+          "QMDP": 8.80861558132207,
+          "QMDP (particle filter)": 11.727768749406799
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 3,
+          "QMDP": 9,
+          "QMDP (particle filter)": 8
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 24,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 12,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 24,
+            "max_prob": 1.0,
+            "final_prob": 1.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 12,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 12.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 24,
+            "max_prob": 0.9999999999999754,
+            "final_prob": 0.9999999999999754,
+            "onset_in_window": true,
+            "pre_onset_hours": 12,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 12.0
+          }
+        }
+      },
+      "72": {
+        "start": "2026-04-04 22:00:00+00:00",
+        "hours": 72,
+        "returns": {
+          "buy-and-hold": -2.9670634259746986,
+          "QMDP (insider-blind)": 5.227725356574448,
+          "QMDP": 5.753366161237572,
+          "QMDP (particle filter)": 5.603336784975944
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 0.7001361481281966,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 3,
+          "QMDP": 14,
+          "QMDP (particle filter)": 22
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 72,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 60,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 72,
+            "max_prob": 1.0,
+            "final_prob": 1.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 60,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.65,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 12.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 72,
+            "max_prob": 1.0000000000000364,
+            "final_prob": 1.0000000000000364,
+            "onset_in_window": true,
+            "pre_onset_hours": 60,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.5166666666666667,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 12.0
+          }
+        }
+      },
+      "168": {
+        "start": "2026-03-31 22:00:00+00:00",
+        "hours": 168,
+        "returns": {
+          "buy-and-hold": -2.7604291550499243,
+          "QMDP (insider-blind)": 4.758908375300081,
+          "QMDP": 5.374520516634064,
+          "QMDP (particle filter)": 5.374615962371724
+        },
+        "adverse_selection_loss": {
+          "buy-and-hold": 0.0,
+          "QMDP (insider-blind)": 0.7001361481281966,
+          "QMDP": 0.0,
+          "QMDP (particle filter)": 0.0
+        },
+        "trades": {
+          "buy-and-hold": 1,
+          "QMDP (insider-blind)": 3,
+          "QMDP": 14,
+          "QMDP (particle filter)": 12
+        },
+        "detection": {
+          "QMDP (insider-blind)": {
+            "hours": 168,
+            "max_prob": 0.0,
+            "final_prob": 0.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 156,
+            "pre_onset_flag": false,
+            "pre_onset_flag_share": 0.0,
+            "detected": false,
+            "hours_onset_to_flag": NaN,
+            "hours_flag_to_reveal": NaN
+          },
+          "QMDP": {
+            "hours": 168,
+            "max_prob": 1.0,
+            "final_prob": 1.0,
+            "onset_in_window": true,
+            "pre_onset_hours": 156,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.9358974358974359,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 12.0
+          },
+          "QMDP (particle filter)": {
+            "hours": 168,
+            "max_prob": 1.000000000000018,
+            "final_prob": 0.9999999999999893,
+            "onset_in_window": true,
+            "pre_onset_hours": 156,
+            "pre_onset_flag": true,
+            "pre_onset_flag_share": 0.9358974358974359,
+            "detected": true,
+            "hours_onset_to_flag": 0.0,
+            "hours_flag_to_reveal": 12.0
+          }
+        }
+      }
+    }
+  }
+}
