@@ -296,11 +296,14 @@ def wallet_fills(wallets: set[str], condition_id: str, end: pd.Timestamp) -> pd.
                         ).reset_index(drop=True)
 
 
-def onset(fills: pd.DataFrame, outcome: int, large: float) -> tuple[pd.Timestamp | None, set]:
+def onset(fills: pd.DataFrame, outcome: int, large: float,
+          net_at: pd.Timestamp | None = None) -> tuple[pd.Timestamp | None, set]:
     """Mirror of `calibrate.prepare`: flagged wallets net long the winning side by
-    at least `large` contracts; onset = their first winning-side fill, floored."""
+    at least `large` contracts; onset = their first winning-side fill, floored.
+    `net_at` (post-hoc variant) counts the net position only from fills before it."""
     sign = 1 if outcome == 1 else -1
-    net = (fills["side"] * fills["contracts"]).groupby(fills["wallet"]).sum() * sign
+    held = fills if net_at is None else fills[fills["time"] < net_at]
+    net = (held["side"] * held["contracts"]).groupby(held["wallet"]).sum() * sign
     winners = set(net.index[net >= large])
     if not winners:
         return None, winners

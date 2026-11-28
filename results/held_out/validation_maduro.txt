@@ -1,0 +1,9 @@
+916440 (Maduro) via Data API v2 vs Hugging Face
+  fills: API 9,367 taker rows (one per taker order per tx), HF 17,037
+  contracts: API 10,966,929, HF 10,966,928
+  large taker orders: API 794, HF 794; per hour identical in 99.4% of hours
+  hourly VWAP |API - HF|: max 1.67e-06, mean 4.67e-08
+  onset 2025-12-31 00:00:00+00:00, reveal 2026-01-03 06:00:00+00:00 (3 flagged wallets)
+  detection (QMDP, 168 h): onset→reveal 78 h, pre-onset h 90, flag pre-onset yes, share pre 3%, onset→flag 0, flag→reveal 78
+  dev replay (results/replay/summary.txt, HeldOutModel): 78h  90  yes  1%  0  78
+  returns 168 h: B&H -2.64  YES-ref +5.23  blind +5.25  QMDP +5.39  QMDP-PF +5.39  blind+m +0.00  QMDP+m +0.00  POMCPOW +5.57

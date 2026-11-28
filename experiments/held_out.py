@@ -16,6 +16,7 @@ import argparse
 import json
 import math
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -57,6 +58,14 @@ def midterms() -> list[dict]:
             for r in df.itertuples() if r.outcome in ("0", "1", "0.0", "1.0")]
 
 
+def midterms_at_close() -> list[dict]:
+    """Post-hoc variant: each midterm with the reveal at its scheduled close (polls
+    closed), so the window is the last week of campaigning. The pre-registered price
+    rule fires at launch for longshots and runs into election night for others."""
+    return [{**s, "key": s["id"][:10] + "@close", "role": "midterm-close",
+             "reveal": s["close"], "reveal_fixed": True} for s in midterms()]
+
+
 def test_markets() -> list[dict]:
     return JENSEN + midterms()
 
@@ -87,15 +96,37 @@ def build(spec: dict, trades: pd.DataFrame, features, flagged: pd.DataFrame
         for labels in (("strong", "multi_source"), ("single_source",)):
             fills = api.wallet_fills(set(here.loc[here["label"].isin(labels), "address"]),
                                      spec["id"], DATA_END)
-            onset, winners = api.onset(fills, spec["outcome"], LARGE_CONTRACTS)
+            net_at = pd.Timestamp(spec["reveal"]) if spec.get("net_at_reveal") else None
+            onset, winners = api.onset(fills, spec["outcome"], LARGE_CONTRACTS, net_at)
             if winners:
                 break
     documented = pd.Timestamp(spec["reveal"]).floor("1h") if spec["reveal"] else None
     by_price = rp.price_reveal(prices, spec["outcome"], onset)
     reveal = min(t for t in (documented, by_price, prices.index[-1]) if t is not None)
-    return rp.build_market(spec["id"], spec["role"], spec["question"], spec["outcome"],
-                           pd.Timestamp(spec["close"]), trades, features,
-                           reveal=reveal, onset=onset, insider_wallets=insiders)
+    if spec.get("reveal_fixed"):
+        reveal = documented
+    market = rp.build_market(spec["id"], spec["role"], spec["question"], spec["outcome"],
+                             pd.Timestamp(spec["close"]), trades, features,
+                             reveal=reveal, onset=onset, insider_wallets=insiders)
+    # Variants get their own key; features above used the real id (own market excluded).
+    return replace(market, id=spec.get("key", spec["id"]))
+
+
+def jensen_variants() -> list[dict]:
+    """The rejoin market scored four ways. The agent's inputs are the same in all;
+    the reveal ends the episode, the onset only scores it.
+      statement      pre-registered headline: reveal = Trump's statement
+      announcement   pre-registered: reveal = NVIDIA's announcement
+      *-posthoc      onset from wallets net long AT the reveal (flagged wallets sold
+                     at ~0.99 after the announcement, which the dev rule, net over
+                     the whole market, reads as no position)"""
+    base = JENSEN[0]
+    out = []
+    for name, reveal in (("statement", base["reveal"]), ("announcement", base["announcement"])):
+        for posthoc in (False, True):
+            key = f"JH-{name}" + ("-posthoc" if posthoc else "")
+            out.append({**base, "key": key, "reveal": reveal, "net_at_reveal": posthoc})
+    return out
 
 
 def _replay_one(market: rp.ReplayMarket) -> dict:
@@ -181,101 +212,116 @@ def summary(results: dict, specs: dict) -> tuple[str, dict]:
                  f"POMCPOW {er.POMCPOW_ITERATIONS} iterations. Nothing refit.")
     lines.append("")
     # Jensen Huang
-    jid = JENSEN[0]["id"]
-    if jid in results:
-        r, spec = results[jid], specs[jid]
-        lines.append(f"JENSEN HUANG (headline): {r['question']}")
-        lines.append(f"  onset (first winning-side fill by a flagged wallet net long >= "
-                     f"{LARGE_CONTRACTS:,}): {r['onset']}")
-        lines.append(f"  reveal used: {r['reveal']} (statement {spec['reveal']}, "
-                     f"announcement {spec['announcement']}); scheduled close {r['scheduled_close']}")
-        lines.append(f"  flagged-wallet large taker orders observed: "
-                     f"{r['flagged_wallet_orders_observed']}")
-        extra["jensen"] = {}
+    base = JENSEN[0]
+    extra["jensen"] = {}
+    for key in [k for k, r in results.items() if r["role"] == "incident"]:
+        r = results[key]
+        lines.append(f"JENSEN HUANG {key}: {r['question']}")
+        lines.append(f"  onset: {r['onset']}; reveal used: {r['reveal']} (statement "
+                     f"{base['reveal']}, announcement {base['announcement']}); flagged-wallet "
+                     f"large taker orders observed: {r['flagged_wallet_orders_observed']}")
+        extra["jensen"][key] = {"onset": r["onset"], "reveal": r["reveal"]}
         for window in er.WINDOWS:
             for pol in ("QMDP", "QMDP (particle filter)"):
-                d = jensen_detection(r, spec, pol, window)
-                extra["jensen"][f"{pol}|{window}"] = d
+                d = jensen_detection(r, base, pol, window)
+                extra["jensen"][key][f"{pol}|{window}"] = d
                 if not d:
                     continue
                 lines.append(
-                    f"  [{window:>3} h, {pol:<22}] flag before reveal: "
-                    f"{'yes' if d['flagged_before_reveal'] else 'no'}; first flag {d['first_flag']}; "
+                    f"  [{window:>3} h, {pol:<22}] flag after onset, before reveal: "
+                    f"{'yes' if d['flagged_before_reveal'] else 'no'}; first {d['first_flag']}; "
                     f"onset→flag {er.fmt(d['hours_onset_to_flag'], '.0f')} h; lead vs statement "
                     f"{er.fmt(d['lead_vs_statement_h'], '.0f')} h, vs announcement "
                     f"{er.fmt(d['lead_vs_announcement_h'], '.0f')} h; pre-onset flagged "
                     f"{er.fmt(d['pre_onset_flag_share'], '.0%')} of {d['pre_onset_hours']} h; "
-                    f"max P {d['max_prob']:.2f}")
+                    f"all hours {d['flagged_share_all']:.0%}; max P {d['max_prob']:.2f}")
         lines.append("")
     # returns table for all markets
     for window in er.WINDOWS:
         lines.append(f"Returns ($; 1 contract = 1,000 real), last {window} h before the reveal")
-        head = f"{'market':<14}{'p0':>6}" + "".join(f"{S[p]:>9}" for p in er.POLICIES)
+        head = f"{'market':<22}{'p0':>6}" + "".join(f"{S[p]:>9}" for p in er.POLICIES)
         lines += [head, "-" * len(head)]
-        mids = {p: [] for p in er.POLICIES}
+        mids = {role: {p: [] for p in er.POLICIES} for role in ("midterm", "midterm-close")}
         for mid, r in results.items():
             w = r["windows"].get(window)
             if w is None:
                 continue
-            if r["role"] == "midterm":
+            if r["role"] in mids:
                 for p in er.POLICIES:
-                    mids[p].append(w["returns"][p])
-            tag = {"incident": "JH-rejoin", "unlabeled": "JH-board"}.get(r["role"], mid[:10])
-            lines.append(f"{tag:<14}{r['price_at_window_start'][window]:>6.2f}"
+                    mids[r["role"]][p].append(w["returns"][p])
+            tag = mid if r["role"] == "incident" else (
+                "JH-board" if r["role"] == "unlabeled" else mid[:16])
+            lines.append(f"{tag:<22}{r['price_at_window_start'][window]:>6.2f}"
                          + "".join(f"{w['returns'][p]:>+9.2f}" for p in er.POLICIES))
-        if mids[er.POLICIES[0]]:
-            lines.append(f"{'midterm mean':<20}" + "".join(f"{np.mean(mids[p]):>+9.2f}"
-                                                         for p in er.POLICIES))
-            lines.append(f"{'midterm total':<20}" + "".join(f"{np.sum(mids[p]):>+9.2f}"
-                                                          for p in er.POLICIES))
+        for role, m in mids.items():
+            if m[er.POLICIES[0]]:
+                n = len(m[er.POLICIES[0]])
+                for agg, f in (("mean", np.mean), ("total", np.sum)):
+                    lines.append(f"{f'{role} {agg} (n={n})':<28}"
+                                 + "".join(f"{f(m[p]):>+9.2f}" for p in er.POLICIES))
         lines.append("")
-    if jid in results and er.PRIMARY in results[jid]["windows"]:
-        w = results[jid]["windows"][er.PRIMARY]
-        lines.append(f"Adverse-selection loss, Jensen Huang rejoin, last {er.PRIMARY} h")
-        lines.append("".join(f"{S[p]:>9}" for p in er.POLICIES))
-        lines.append("".join(f"{w['adverse_selection_loss'][p]:>9.2f}" for p in er.POLICIES))
-        lines.append("")
-    # midterms: false alarms
-    lines.append(f"MIDTERMS (exploratory; no insider labels; never tuned on): share of the last "
-                 f"{er.PRIMARY} h flagged")
+    lines.append(f"Adverse-selection loss, Jensen Huang rejoin, last {er.PRIMARY} h")
+    lines.append(f"{'':<22}" + "".join(f"{S[p]:>9}" for p in er.POLICIES))
+    for key, r in results.items():
+        if r["role"] == "incident" and er.PRIMARY in r["windows"]:
+            a = r["windows"][er.PRIMARY]["adverse_selection_loss"]
+            lines.append(f"{key:<22}" + "".join(f"{a[p]:>9.2f}" for p in er.POLICIES))
+    lines.append("")
+    for role, title in (("midterm", "pre-registered reveal (price reaches 0.95 toward the "
+                                       "outcome)"),
+                        ("midterm-close", "POST-HOC: reveal = scheduled close (polls closed)")):
+        lines += midterm_block(results, role, title, extra)
+    return "\n".join(lines), extra
+
+
+def midterm_block(results: dict, role: str, title: str, extra: dict) -> list[str]:
+    lines = [f"MIDTERMS, {title}. Exploratory; no insider labels; never tuned on. Share of "
+             f"the last {er.PRIMARY} h flagged"]
     head = (f"{'market':<12}{'question':<58}{'hours':>6}{'exact':>7}{'PF':>6}{'maxP':>6}"
             f"{'blind':>8}{'QMDP':>8}")
     lines += [head, "-" * len(head)]
-    flagged_h = total_h = 0
-    extra["midterms"] = {}
+    flagged_h = total_h = flagged_pf = 0
+    shares, info = [], extra.setdefault(role, {})
     for mid, r in results.items():
-        if r["role"] not in ("midterm", "unlabeled") or er.PRIMARY not in r["windows"]:
+        if r["role"] not in (role, "unlabeled") or er.PRIMARY not in r["windows"]:
+            continue
+        if r["role"] == "unlabeled" and role != "midterm":
             continue
         w = r["windows"][er.PRIMARY]
         d, dp = w["detection"]["QMDP"], w["detection"]["QMDP (particle filter)"]
-        if r["role"] == "midterm":
+        if r["role"] == role:
             flagged_h += d["flagged_share"] * d["hours"]
+            flagged_pf += dp["flagged_share"] * dp["hours"]
             total_h += d["hours"]
-        cand = candidates(r)
-        extra["midterms"][mid] = {"flagged_share": d["flagged_share"],
-                                  "flagged_share_pf": dp["flagged_share"], "hours": d["hours"],
-                                  "max_prob": d["max_prob"], "candidates": cand}
+            shares.append(d["flagged_share"])
+        close = pd.Timestamp(r["scheduled_close"])
+        cand = [{**c, "after_polls_closed": pd.Timestamp(c["hour"]) >= close}
+                for c in candidates(r)]
+        info[mid] = {"flagged_share": d["flagged_share"], "flagged_share_pf": dp["flagged_share"],
+                     "hours": d["hours"], "max_prob": d["max_prob"], "candidates": cand}
         q = r["question"] if len(r["question"]) <= 56 else r["question"][:55] + "…"
         lines.append(f"{mid[:10]:<12}{q:<58}{d['hours']:>6}{d['flagged_share']:>7.0%}"
                      f"{dp['flagged_share']:>6.0%}{d['max_prob']:>6.2f}"
                      f"{w['returns']['QMDP (insider-blind)']:>+8.2f}{w['returns']['QMDP']:>+8.2f}"
-                     + ("" if r["role"] == "midterm" else "  (JH board, unlabeled)"))
+                     + ("" if r["role"] == role else "  (JH board, unlabeled)"))
+    n_all = sum(r["role"] == role for r in results.values())
     if total_h:
-        lines.append(f"midterms overall: {flagged_h / total_h:.1%} of {total_h:.0f} market-hours "
-                     f"flagged (exact filter)")
-        extra["midterm_flagged_share_overall"] = flagged_h / total_h
-    lines.append("")
+        lines.append(f"overall: {flagged_h / total_h:.1%} of {total_h:.0f} market-hours flagged "
+                     f"(particle filter {flagged_pf / total_h:.1%}); {len(shares)} of {n_all} "
+                     f"markets have a {er.PRIMARY} h window; flagged >5% of hours in "
+                     f"{sum(x > 0.05 for x in shares)}, >25% in {sum(x > 0.25 for x in shares)}")
+        extra[f"{role}_flagged_share_overall"] = flagged_h / total_h
     lines.append("Candidates (flag followed within 24 h by a >= 0.15 move toward the eventual "
-                 "winner; not detections):")
+                 "winner; not detections). After polls closed = public returns:")
     n = 0
-    for mid, m in extra["midterms"].items():
+    for mid, m in info.items():
         for c in m["candidates"]:
             n += 1
-            lines.append(f"  {mid[:10]}  {results[mid]['question'][:60]:<60} {c['hour']}  "
-                         f"p={c['price']:.2f}  P(insider)={c['prob']:.2f}")
-    if not n:
-        lines.append("  none")
-    return "\n".join(lines), extra
+            lines.append(f"  {mid[:10]}  {results[mid]['question'][:58]:<58} {c['hour'][:16]}  "
+                         f"p={c['price']:.2f}  P={c['prob']:.2f}"
+                         + ("  after polls closed" if c["after_polls_closed"] else ""))
+    lines += (["  none"] if not n else []) + [""]
+    return lines
 
 
 def clean(results: dict) -> dict:
@@ -352,13 +398,14 @@ def cmd_validate(args) -> None:
 
 
 def cmd_run(args) -> None:
-    specs = {s["id"]: s for s in test_markets()}
-    trades = {mid: api.load_trades(mid) for mid in specs}
+    specs = {s.get("key", s["id"]): s for s in jensen_variants() + JENSEN[1:] + midterms()
+             + midterms_at_close()}
+    trades = {s["id"]: api.load_trades(s["id"]) for s in specs.values()}
     wallets = set().union(*(large_wallets(t) for t in trades.values()))
     print(f"{len(specs)} markets, {len(wallets)} large-order wallets", flush=True)
-    features, history = features_fn(wallets, list(specs))
+    features, history = features_fn(wallets, list(trades))
     flagged = load_flagged()
-    markets = [build(specs[mid], trades[mid], features, flagged) for mid in specs]
+    markets = [build(s, trades[s["id"]], features, flagged) for s in specs.values()]
     for m in markets:
         print(f"  {m.id[:10]} {m.role:<9} orders {len(m.orders):>5}  onset {m.onset}  "
               f"reveal {m.reveal}  {m.question[:50]}", flush=True)
@@ -367,13 +414,15 @@ def cmd_run(args) -> None:
     print(text)
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "summary.txt").write_text(text + "\n")
-    er.figure({mid: r for mid, r in results.items() if r["role"] != "midterm"},
+    er.figure({mid: r for mid, r in results.items() if r["role"] in ("incident", "unlabeled")},
               OUT / "incidents.png")
-    er.figure({mid: r for mid, r in results.items() if r["role"] == "midterm"},
-              OUT / "midterms.png")
+    er.figure({mid: r for mid, r in results.items() if r["role"] == "midterm-close"},
+              OUT / "midterms_at_close.png")
     report = {"markets": clean(results), "jensen": extra.get("jensen"),
-              "midterms": extra.get("midterms"),
+              "midterms": extra.get("midterm"), "midterms_at_close": extra.get("midterm-close"),
               "midterm_flagged_share_overall": extra.get("midterm_flagged_share_overall"),
+              "midterm_close_flagged_share_overall":
+                  extra.get("midterm-close_flagged_share_overall"),
               "settings": {"model": "FrozenModel (frozen-v1)", "llr_cap": rp.LLR_CAP_FROZEN,
                            "flow_weight": rp.FLOW_WEIGHT_FROZEN, "windows": er.WINDOWS,
                            "primary": er.PRIMARY, "threshold": er.THRESHOLD,
