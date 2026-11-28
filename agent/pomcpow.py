@@ -90,8 +90,7 @@ ACTIONS = tuple(Action)
 
 
 class _ActionNode:
-    __slots__ = ("n", "q", "children", "counts", "trade_reward", "counts_offset", "k",
-                 "mean", "m2")
+    __slots__ = ("n", "q", "children", "counts", "counts_offset", "k", "mean", "m2")
 
     def __init__(self):
         self.counts_offset = 0   # prior visits, which have no observation children
@@ -100,14 +99,13 @@ class _ActionNode:
         self.q = 0.0
         self.children: list[_BeliefNode] = []
         self.counts: list[int] = []
-        self.trade_reward: float | None = None
 
 
 class _BeliefNode:
     """A belief (observation) node: the shared public state plus particle weights."""
 
     __slots__ = ("t", "log_odds", "position", "cash", "done", "table", "weights", "n",
-                 "actions", "belief")
+                 "actions", "belief", "trade_reward")
 
     def __init__(self, t: int, log_odds: float, position: int, cash: float, done: bool,
                  table: np.ndarray | None = None, belief: np.ndarray | None = None):
@@ -121,6 +119,9 @@ class _BeliefNode:
         self.weights = np.zeros((2, 2))
         self.n = 0
         self.actions = [_ActionNode() for _ in ACTIONS]
+        # Cash from the trade that led here. With limit orders a fill is random, so
+        # it belongs to the child (filled or not), not to the action.
+        self.trade_reward = 0.0
 
 
 class POMCPOWPlanner:
@@ -238,14 +239,13 @@ class POMCPOWPlanner:
         next_state, obs, reward = sim.step(state, ACTIONS[a], self.rng, self.params)
         i_next = int(next_state.insider)
         settlement = next_state.position * y if obs.done else 0.0
-        if an.trade_reward is None:
-            an.trade_reward = reward - settlement
 
         if len(an.children) <= self.k_obs * max(an.n - an.counts_offset, 1) ** self.alpha_obs:
             table = observation_loglik(obs, node.log_odds, self.params)
             child = _BeliefNode(next_state.t, next_state.log_odds, next_state.position,
                                 next_state.cash, obs.done, table,
                                 self._child_belief(node, table))
+            child.trade_reward = reward - settlement
             an.children.append(child)
             an.counts.append(1)
             new = True
@@ -259,10 +259,10 @@ class POMCPOWPlanner:
         child.weights[y, i_next] += math.exp(child.table[y, i_next])
 
         if new:
-            total = an.trade_reward + self._settlement(child, y) + self._leaf(child, y, i_next)
+            total = child.trade_reward + self._settlement(child, y) + self._leaf(child, y, i_next)
         else:
             y2, i2 = self._sample_hidden(child, y, i_next)
-            total = (an.trade_reward + self._settlement(child, y2)
+            total = (child.trade_reward + self._settlement(child, y2)
                      + self._simulate(child, y2, i2, depth - 1))
 
         node.n += 1

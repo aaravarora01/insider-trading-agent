@@ -1,20 +1,20 @@
 policy                              return  sharpe  adverse  trades    insider mkts      no insider
 ---------------------------------------------------------------------------------------------------
-buy-and-hold                  +0.02 ± 0.11    0.01     0.00     1.0    -0.05 ± 0.16    +0.10 ± 0.16
-QMDP (insider-blind)          -0.06 ± 0.02   -0.18     0.32     4.3    -0.12 ± 0.03    +0.00 ± 0.02
-QMDP                          +1.33 ± 0.12    0.65     0.11    17.9    +2.54 ± 0.09    +0.07 ± 0.17
-QMDP (particle filter)        +1.22 ± 0.14    0.52     0.11    18.2    +2.54 ± 0.09    -0.15 ± 0.21
-POMCPOW                       +1.25 ± 0.12    0.58     0.57    39.6    +2.43 ± 0.11    +0.02 ± 0.18
-oracle                        +2.64 ± 0.06    2.66     0.00     2.4    +2.72 ± 0.08    +2.55 ± 0.08
+buy-and-hold                  +0.02 ± 0.11    0.01     0.00     1.0    +0.00 ± 0.17    +0.04 ± 0.16
+QMDP (insider-blind)          -0.14 ± 0.10   -0.08     0.63     3.8    -0.08 ± 0.12    -0.20 ± 0.17
+QMDP                          +1.13 ± 0.10    0.64     0.11     6.8    +2.26 ± 0.10    +0.06 ± 0.12
+QMDP (particle filter)        +1.08 ± 0.12    0.52     0.12     6.9    +2.25 ± 0.11    -0.04 ± 0.16
+POMCPOW                       +1.02 ± 0.12    0.51     0.44    23.7    +2.20 ± 0.10    -0.10 ± 0.16
+oracle                        +2.64 ± 0.06    2.66     0.00     2.0    +2.67 ± 0.08    +2.63 ± 0.08
 
 detection                                         QMDP  QMDP (particle filter)                 POMCPOW
-markets_with_insider                           153.000                 153.000                 153.000
-detected_share                                   0.974                   0.980                   0.974
+markets_with_insider                           146.000                 146.000                 146.000
+detected_share                                   0.979                   0.979                   0.979
 median_delay_steps                               2.000                   2.000                   2.000
-median_lead_steps                               34.000                  33.500                  34.000
-false_positive_rate_markets                      0.211                   0.190                   0.204
-false_positive_rate_steps                        0.006                   0.006                   0.006
+median_lead_steps                               37.000                  37.000                  37.000
+false_positive_rate_markets                      0.143                   0.175                   0.143
+false_positive_rate_steps                        0.004                   0.004                   0.004
 
-POMCPOW: 500 iterations, depth 3, c = 1.0, leaf = belief, k_o = 4.0, alpha_o = 0.5, hold_z = 0.0, 317 ms per decision
-paired POMCPOW - QMDP                    all: -0.08 ± 0.10   insider: -0.10 ± 0.05   clean: -0.05 ± 0.21   
-paired POMCPOW - QMDP (particle filter)  all: +0.03 ± 0.12   insider: -0.10 ± 0.05   clean: +0.16 ± 0.25   
+POMCPOW: 500 iterations, depth 3, c = 1.0, leaf = belief, k_o = 4.0, alpha_o = 0.5, hold_z = 0.0, 324 ms per decision
+paired POMCPOW - QMDP                    all: -0.11 ± 0.09   insider: -0.07 ± 0.05   clean: -0.16 ± 0.17   
+paired POMCPOW - QMDP (particle filter)  all: -0.06 ± 0.11   insider: -0.06 ± 0.05   clean: -0.06 ± 0.20   

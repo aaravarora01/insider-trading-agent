@@ -12,7 +12,7 @@ from typing import Callable
 import numpy as np
 
 from market import flow
-from market.sim import MarketParams, Observation, logit, sigmoid
+from market.sim import MarketParams, Observation, logit, own_impact, sigmoid
 
 # log P(other participants' trades | outcome, insider), indexed [outcome, insider].
 FlowLogLikelihood = Callable[[Observation, MarketParams], np.ndarray]
@@ -80,7 +80,7 @@ def observation_loglik(obs: Observation, prev_log_odds: float, params: MarketPar
     """
     p = params
     unexplained = (float(logit(obs.price)) - prev_log_odds
-                   - p.impact * obs.executed
+                   - own_impact(p) * obs.executed
                    - p.news_weight * obs.news)
     sd = price_move_sd(obs.price, float(sigmoid(prev_log_odds)), p)
     if p.insider_jump_prob > 0:

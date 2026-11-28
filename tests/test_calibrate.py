@@ -42,7 +42,7 @@ def test_price_dynamics_recovers_news_and_noise():
 def test_efficient_price_drifts_by_half_its_variance():
     from dataclasses import replace
     efficient = replace(TRUE, efficient_price=True)
-    est = price_dynamics([simulated_market(s, efficient) for s in range(400)])
+    est = price_dynamics([simulated_market(s, efficient) for s in range(1000)])
     assert est["drift_toward_outcome"] == pytest.approx(est["permanent_var"] / 2, rel=0.15)
 
 

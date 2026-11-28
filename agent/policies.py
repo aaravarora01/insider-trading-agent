@@ -25,7 +25,8 @@ class BuyAndHold:
     Buy YES if p0 >= 0.5, otherwise NO, spending `fraction` of the starting
     budget, and hold to resolution. A YES contract costs p0 and a NO contract
     1 - p0; the order is whole contracts, so it spends at most that fraction
-    (the simulator's position limit and impact can shrink it further).
+    (the position limit and solvency check can shrink it). As a limit order
+    it is posted every step until it fills.
     """
 
     name = "buy-and-hold"
@@ -41,11 +42,12 @@ class BuyAndHold:
         self.order = Order(side * int(self.fraction * self.params.budget // cost))
 
     def update(self, obs: Observation) -> None:
-        pass
+        # A limit order may not fill at once: keep posting it until it does.
+        if obs.executed:
+            self.order = Action.HOLD
 
     def act(self) -> Action | Order:
-        order, self.order = self.order, Action.HOLD
-        return order
+        return self.order
 
 
 class QMDPPolicy:

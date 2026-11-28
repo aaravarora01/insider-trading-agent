@@ -48,6 +48,8 @@ def test_buy_and_hold_spends_a_fraction_of_the_budget():
     obs = sim.Observation(t=0, price=0.7, news=0.0, score=0.0, executed=0, done=False)
     policy.reset(obs)
     assert policy.act() == sim.Order(7)        # 5 / 0.70 -> 7 YES contracts
+    assert policy.act() == sim.Order(7)        # a limit order is reposted until it fills
+    policy.update(sim.Observation(t=1, price=0.7, news=0.0, score=0.0, executed=7, done=False))
     assert policy.act() == Action.HOLD
     policy.reset(sim.Observation(t=0, price=0.2, news=0.0, score=0.0, executed=0, done=False))
     assert policy.act() == sim.Order(-6)       # 5 / 0.80 -> 6 NO contracts

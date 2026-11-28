@@ -8,8 +8,10 @@ The trader's problem is a POMDP. The hidden state is the outcome and whether
 an insider is trading; the agent observes the price, public news, other
 participants' large trades with the wallet features behind them, and its own
 fills. Actions are buy YES, buy NO (small or
-large lot), hold, or exit, or an `Order` for an exact number of contracts. The
-agent starts with a cash budget and its orders are shrunk to stay solvent.
+large lot), hold, or exit, or an `Order` for an exact number of contracts. As in
+the proposal, the agent only posts limit orders (makers pay no fees), so its
+orders fill only when someone takes the other side. The agent starts with a cash
+budget and its orders are shrunk to stay solvent.
 
 ## Layout
 
@@ -38,6 +40,7 @@ polymarket/replay.py   real trades -> hourly observations for the agent; activit
 experiments/evaluate.py  runs all policies on the same markets, prints metrics, writes plots
 experiments/pomcpow_sweep.py  POMCPOW tuning against QMDP on the same seeds
 experiments/replay.py  replays the 8 incidents and 3 control markets (results/replay/)
+experiments/base_rate.py  sweeps the share of markets with an insider (results/base_rate/)
 results/               evaluation outputs (figures, metrics.json, summary.txt) and
                        status_update_notes.md: numbers, figures and caveats for the status update
 tests/                 accounting, budget, filter calibration, particle vs exact filter, solver checks
@@ -50,6 +53,7 @@ pip install numpy matplotlib pytest
 pytest
 python -m experiments.evaluate --markets 1000 --out results/toy
 python -m experiments.evaluate --markets 300 --params calibrated --out results/calibrated
+python -m experiments.base_rate        # -> results/base_rate/ (rare insiders)
 # --particles N sets the particle filter's size (default 2000; 0 skips it)
 python -m experiments.evaluate --markets 300 --seed 1 --params calibrated --pomcpow 500 \
     --out results/calibrated_pomcpow     # about 15 min on 11 cores
@@ -116,8 +120,18 @@ markets.
   `--random-walk-noise` in `experiments.evaluate`), the price wandered away from the
   posterior given news and both QMDP agents earned +0.42 per calibrated market with no
   insider present, an artifact of the simulator.
-- Fills happen at the post-impact price. Filling at the pre-impact price lets a
-  policy profit from its own impact.
+- Limit orders only (`MarketParams.maker_only`, default on). Each step the agent's order
+  rests at the current price and fills, whole and at that price, if a large taker order
+  on the other side arrives that step and reaches our quote (each does with probability
+  `maker_fill_share` = 0.5). A taker buying NO fills our YES bid. Unfilled orders lapse.
+  Resting orders do not move the price (no impact, no fee), but they are adversely
+  selected: an active insider buying YES fills our NO bids more often than our YES bids,
+  right before the price moves their way. QMDP and POMCPOW plan with the fill
+  probability given the hidden state (`market.sim.maker_fill_prob`), so the aware agent
+  knows a quote against a suspected insider fills more often. With `maker_only=False`,
+  orders take liquidity at the post-impact price (the model before this change).
+  Filling a taker order at the pre-impact price would let a policy profit from its own
+  impact.
 - The filters and QMDP use the stub's dynamics. If the simulator's dynamics change,
   `agent.belief.observation_loglik` and `QMDPSolver._expected_value` must change with them.
 - Budget: `MarketParams.budget` (default 6, equal to `max_position`) is the starting
@@ -129,7 +143,8 @@ markets.
 
 - Buy-and-hold, as in the proposal: from the opening price p0, buy YES if p0 >= 0.5
   and NO otherwise, spending `fraction` (default 0.5) of the budget, and hold to
-  resolution. At p0 = 0.7 with a budget of 6 that is 4 YES contracts.
+  resolution. At p0 = 0.7 with a budget of 6 that is 4 YES contracts. The limit order
+  is reposted each step until it fills.
 - `ParticleFilter` is a bootstrap filter over (outcome, insider active) with the wallet
   type summed out inside the flow likelihood, resampled systematically when the effective
   sample size falls below half. Since the hidden pair has only four values,
@@ -140,25 +155,21 @@ markets.
 - `QMDPPolicy(params, solver, particles=N)` uses the particle filter instead of the
   exact one.
 
-## Current results (toy simulator, uncalibrated, 1000 markets)
+## Toy simulator results (uncalibrated, 1000 markets, limit orders)
 
-| Policy | Mean return ($) | Sharpe | Adverse-sel. loss | Trades | Insider markets (625) | No insider (375) |
+| Policy | Mean return ($) | Sharpe | Adverse-sel. loss | Trades | Insider markets (642) | No insider (358) |
 |---|---|---|---|---|---|---|
-| buy-and-hold | -0.12 ± 0.06 | -0.06 | 0.00 | 1.0 | -0.19 ± 0.08 | +0.01 ± 0.10 |
-| QMDP, insider-blind | +0.06 ± 0.01 | 0.25 | 0.04 | 7.6 | +0.09 ± 0.01 | +0.00 ± 0.01 |
-| QMDP | +0.77 ± 0.04 | 0.60 | 0.05 | 13.7 | +1.20 ± 0.05 | +0.05 ± 0.06 |
-| QMDP, particle filter (2000) | +0.78 ± 0.04 | 0.61 | 0.06 | 13.8 | +1.21 ± 0.05 | +0.05 ± 0.06 |
-| oracle | +2.50 ± 0.03 | 2.56 | 0.00 | 5.6 | +2.54 ± 0.04 | +2.44 ± 0.05 |
+| buy-and-hold | -0.05 ± 0.06 | -0.02 | 0.00 | 1.0 | -0.03 ± 0.08 | -0.08 ± 0.11 |
+| QMDP, insider-blind | -0.02 ± 0.02 | -0.02 | 0.04 | 2.8 | +0.01 ± 0.02 | -0.06 ± 0.06 |
+| QMDP | +0.80 ± 0.04 | 0.57 | 0.05 | 7.1 | +1.24 ± 0.05 | +0.02 ± 0.07 |
+| QMDP, particle filter (2000) | +0.79 ± 0.04 | 0.56 | 0.06 | 7.1 | +1.23 ± 0.05 | +0.01 ± 0.07 |
+| oracle | +2.55 ± 0.03 | 2.41 | 0.00 | 3.8 | +2.54 ± 0.04 | +2.58 ± 0.06 |
 
-The insider-aware filter flags 96% of insiders, with a median delay of 2 steps
-and 28 steps of lead before resolution. 29% of insider-free markets are
-flagged at least once (1.3% of steps) at a 0.5 threshold. The particle filter's
-detection numbers match to within a percentage point.
-
-These numbers come from a simulator whose dynamics and wallet profiles the
-agent knows exactly, with placeholder parameters that have not yet been fit to
-Polymarket data; they are an upper bound on what to expect from a calibrated
-one.
+The insider-aware filter flags 99% of insiders, with a median delay of 2 steps and 29
+steps of lead before resolution. 32% of insider-free markets are flagged at least once
+(1.3% of steps) at a 0.5 threshold. The particle filter's detection numbers match to
+within a percentage point. These are placeholder parameters; the calibrated results
+below are the ones to quote.
 
 ## Calibration
 
@@ -237,29 +248,59 @@ the rest).
 Semi-supervised EM was tried and dropped: on simulated data its likelihood fell as it
 iterated and it put 2.6-4x too many orders in the insider type.
 
-## Calibrated results (300 markets, fitted wallet profiles)
+## Calibrated results (300 markets, fitted wallet profiles, limit orders)
 
-| Policy | Mean return ($) | Sharpe | Adverse-sel. loss | Trades | Insider markets (151) | No insider (149) |
+| Policy | Mean return ($) | Sharpe | Adverse-sel. loss | Trades | Insider markets (141) | No insider (159) |
 |---|---|---|---|---|---|---|
-| buy-and-hold | -0.06 ± 0.12 | -0.03 | 0.00 | 1.0 | -0.15 ± 0.17 | +0.04 ± 0.16 |
-| QMDP, insider-blind | -0.07 ± 0.02 | -0.23 | 0.29 | 4.4 | -0.15 ± 0.03 | +0.01 ± 0.01 |
-| QMDP | +1.29 ± 0.12 | 0.62 | 0.12 | 18.2 | +2.43 ± 0.09 | +0.13 ± 0.18 |
-| QMDP, particle filter (2000) | +1.26 ± 0.13 | 0.55 | 0.15 | 18.1 | +2.33 ± 0.10 | +0.17 ± 0.21 |
-| oracle | +2.65 ± 0.06 | 2.69 | 0.00 | 2.4 | +2.65 ± 0.08 | +2.64 ± 0.08 |
+| buy-and-hold | -0.05 ± 0.12 | -0.03 | 0.00 | 1.0 | -0.15 ± 0.17 | +0.03 ± 0.16 |
+| QMDP, insider-blind | -0.00 ± 0.10 | -0.00 | 0.64 | 3.6 | -0.02 ± 0.12 | +0.01 ± 0.15 |
+| QMDP | +1.04 ± 0.10 | 0.58 | 0.06 | 6.9 | +2.32 ± 0.10 | -0.10 ± 0.11 |
+| QMDP, particle filter (2000) | +1.05 ± 0.11 | 0.56 | 0.07 | 7.1 | +2.30 ± 0.11 | -0.05 ± 0.13 |
+| oracle | +2.64 ± 0.06 | 2.68 | 0.00 | 2.0 | +2.67 ± 0.09 | +2.61 ± 0.08 |
 
 Nothing earns a significant return in markets without an insider, as it should with an
-efficient price. In insider markets the insider-aware agent makes +2.43, 92% of the
-oracle; the blind agent loses a little by trading against the insider's push.
+efficient price. In insider markets the insider-aware agent makes +2.32, 87% of the
+oracle. The insider-blind agent's resting quotes are picked off: it is on the wrong side
+of an active insider 10 times as often as the aware agent (adverse-selection loss 0.64
+against 0.06) and breaks even.
 
-The filter flags 95% of insiders with a median delay of 2 hours and 42.5 hours of lead;
-12% of insider-free markets are flagged at least once (0.4% of hours); the particle
-filter gives 95% and 11%. With trade size as the only wallet feature (measured before
+Taking liquidity instead (`maker_only=False`, the model before this change) gave QMDP
++1.29 with 18 trades per market. Limit orders earn less because fills are not
+guaranteed: a quote on the insider's side fills only when someone takes the other side.
+
+The filter flags 95% of insiders with a median delay of 2 hours and 41.5 hours of lead;
+13% of insider-free markets are flagged at least once (0.4% of hours). The particle
+filter gives 95% and 13%. With trade size as the only wallet feature (measured before
 the efficient-price change), false positives rose to 29% and the delay to 5 hours.
 
 Caveats: the insider profile rests on 19 wallets from incidents notable enough to be
-reported; one wallet's orders are treated as independent trades, so replaying real
-markets will overcount repeat orders; and the uninformed rate should vary with time to
-resolution before replay.
+reported, and the agent knows the simulator's dynamics exactly.
+
+## Rare insiders (base-rate sweep)
+
+`python -m experiments.base_rate` reruns the calibrated simulator (300 markets per
+setting, same seeds) with insiders in 2-50% of markets, comparing QMDP whose prior knows
+the true rate with QMDP that keeps the calibrated prior (insiders in about half the
+markets, the realistic case when the rate is unknown).
+
+![base rate](results/base_rate/base_rate.png)
+
+| Markets with an insider | Blind | QMDP | QMDP, calibrated prior | Insider-free flagged (QMDP / calibrated prior) |
+|---|---|---|---|---|
+| 2% | -0.01 ± 0.10 | -0.03 ± 0.09 | -0.04 ± 0.09 | 0% / 11% |
+| 5% | -0.02 ± 0.11 | +0.11 ± 0.09 | +0.06 ± 0.09 | 1% / 10% |
+| 10% | +0.04 ± 0.10 | +0.18 ± 0.09 | +0.16 ± 0.09 | 1% / 10% |
+| 20% | +0.01 ± 0.10 | +0.36 ± 0.10 | +0.35 ± 0.10 | 3% / 10% |
+| 50% | -0.00 ± 0.10 | +1.04 ± 0.10 | +1.04 ± 0.10 | 13% / 13% |
+
+- The edge scales with how often insiders appear. Each detected insider is still worth
+  about +2.3-2.7, but at 2-5% of markets that averages to +0.1 or less per market, within
+  noise of zero.
+- A prior that expects too many insiders flags 10-11% of insider-free markets instead of
+  0-3%, and trades twice as often (about 8 trades per market against 4). It costs little,
+  though (-0.04 per market at most): with an efficient price and no impact, a false flag
+  mostly buys at a fair price.
+- Detection stays at 93-100% of insiders with a 1-3 hour delay at every rate.
 
 ## POMCPOW
 
@@ -279,24 +320,28 @@ docstring:
   valued at QMDP's value under that belief.
 
 Settings: 500 iterations per decision, depth 3, UCB c = 1, widening k_o = 4 and
-alpha_o = 0.5. They were tuned on seeds 0-65 (`results/calibrated_pomcpow/tuning.txt`) and
+alpha_o = 0.5. They were tuned (when orders still took liquidity) on seeds 0-65
+(`results/calibrated_pomcpow/tuning.txt`) and
 evaluated on fresh seeds 300-599, with QMDP run on the same seeds. A decision takes 0.3 s,
 and the 300 markets run in parallel across processes.
 
-| Calibrated, seeds 300-599 | Return | Sharpe | Adverse-sel. loss | Trades | Insider markets (153) | No insider (147) |
+| Calibrated, seeds 300-599, limit orders | Return | Sharpe | Adverse-sel. loss | Trades | Insider markets (146) | No insider (154) |
 |---|---|---|---|---|---|---|
-| QMDP | +1.33 ± 0.12 | 0.65 | 0.11 | 17.9 | +2.54 ± 0.09 | +0.07 ± 0.17 |
-| QMDP, particle filter | +1.22 ± 0.14 | 0.52 | 0.11 | 18.2 | +2.54 ± 0.09 | -0.15 ± 0.21 |
-| POMCPOW | +1.25 ± 0.12 | 0.58 | 0.57 | 39.6 | +2.43 ± 0.11 | +0.02 ± 0.18 |
-| oracle | +2.64 ± 0.06 | 2.66 | 0.00 | 2.4 | +2.72 ± 0.08 | +2.55 ± 0.08 |
+| QMDP | +1.13 ± 0.10 | 0.64 | 0.11 | 6.8 | +2.26 ± 0.10 | +0.06 ± 0.12 |
+| QMDP, particle filter | +1.08 ± 0.12 | 0.52 | 0.12 | 6.9 | +2.25 ± 0.11 | -0.04 ± 0.16 |
+| POMCPOW | +1.02 ± 0.12 | 0.51 | 0.44 | 23.7 | +2.20 ± 0.10 | -0.10 ± 0.16 |
+| oracle | +2.64 ± 0.06 | 2.66 | 0.00 | 2.0 | +2.67 ± 0.08 | +2.63 ± 0.08 |
 
 Paired difference in return on the same markets:
 
 | POMCPOW minus | All markets | Insider markets | No insider |
 |---|---|---|---|
-| QMDP (calibrated) | -0.08 ± 0.10 | -0.10 ± 0.05 | -0.05 ± 0.21 |
-| QMDP, particle filter (calibrated) | +0.03 ± 0.12 | -0.10 ± 0.05 | +0.16 ± 0.25 |
-| QMDP (toy, seeds 300-599) | -0.26 ± 0.08 | -0.22 ± 0.09 | -0.34 ± 0.16 |
+| QMDP (calibrated) | -0.11 ± 0.09 | -0.07 ± 0.05 | -0.16 ± 0.17 |
+| QMDP, particle filter (calibrated) | -0.06 ± 0.11 | -0.06 ± 0.05 | -0.06 ± 0.20 |
+| QMDP (toy, seeds 300-599) | -0.19 ± 0.07 | -0.14 ± 0.08 | -0.31 ± 0.15 |
+
+When taking liquidity (before the limit-order change) the calibrated difference was
+-0.08 ± 0.10, with 40 POMCPOW trades per market against QMDP's 18.
 
 Detection is the same for all three, since they share the filter's belief. The full
 tables are in `results/calibrated_pomcpow/` and `results/toy_pomcpow/`.
@@ -304,20 +349,19 @@ tables are in `results/calibrated_pomcpow/` and `results/toy_pomcpow/`.
 **POMCPOW does not beat QMDP here.** It roughly ties on the calibrated simulator and loses
 on the toy one. Three reasons:
 
-1. **There is nothing to learn by acting.** Our trades do not change what we observe,
-   apart from our own price impact, which the filter subtracts. QMDP's known weakness is
+1. **There is nothing to learn by acting.** Our trades do not change what we observe.
+   With limit orders our own fills depend only on the large orders, which we see anyway. QMDP's known weakness is
    that it never takes an action just to gather information, but in this problem no
    action gathers information, so the weakness never bites. The extra lookahead mostly
    re-estimates by sampling what QMDP computes exactly.
 2. **Sampling noise makes it trade at random.** With an efficient price most trades are
    worth about the same as holding, differing by cents. POMCPOW's sampled values are
-   noisy at that scale, so it picks among near-ties at random: 40 trades per market
-   against QMDP's 18.
-   - In the toy simulator, impact is 30 times larger than in the calibrated one, so the
-     extra trades cost money: -0.34 in insider-free markets.
-   - In the calibrated simulator, impact is tiny and the extra trades are nearly free.
-   - They also put POMCPOW on the wrong side of an active insider more often
-     (adverse-selection loss 0.57 against 0.11).
+   noisy at that scale, so it picks among near-ties at random: 24 trades per market
+   against QMDP's 7.
+   - Limit orders have no impact, so the extra trades are nearly free in markets
+     without an insider.
+   - But they put POMCPOW's quotes in the way of an active insider more often
+     (adverse-selection loss 0.44 against 0.11), which is where it loses.
 3. **Fixes reduced the noise but did not overcome it** (`tuning.txt`).
    - Valuing leaves under the node's belief instead of the sampled outcome helped.
    - So did wider observation widening (about 20 children per action instead of 5).
@@ -333,6 +377,7 @@ get by trading (e.g. probing liquidity), or a coarser action set where values se
 ```
 python -m polymarket.replay     # fits market/flow_clock.json and market/price_noise.json
 python -m experiments.replay    # -> results/replay/{summary.txt, metrics.json, incidents.png}
+python -m experiments.replay --pomcpow 500   # also POMCPOW (about 15 min)
 ```
 
 The frozen agent (exact filter or particle filter, QMDP) is run hour by hour on the real
@@ -341,8 +386,10 @@ over the last 24, 72 and 168 hours before the reveal. `polymarket/replay.py` tur
 into observations: the hourly volume-weighted price (VWAP), and every taker order of at
 least LARGE_CONTRACTS with point-in-time wallet features (history before the order,
 longshot record only from markets already resolved). A wallet's repeat orders on the same
-side in the same hour are merged. News is off. Our trades fill at the observed price plus
-our impact and do not move later prices; positions settle at the outcome at the reveal.
+side in the same hour are merged. News is off. Our limit order rests at the hour's price
+and fills if a real large taker order on the other side arrives in the next hour and
+reaches our quote (probability 0.5 each, seeded per market). It does not move later
+prices. Positions settle at the outcome at the reveal.
 
 Real markets differ from the simulator in ways the filter has to model:
 
@@ -405,15 +452,24 @@ earlier informed trading by unflagged wallets is possible, so only the controls 
 false alarms. Maduro and d4vd are the clean early flags (78 h and 87 h before the reveal).
 The particle filter gives the same picture.
 
-Returns, last 168 h (mean over incidents): QMDP +3.82, insider-blind QMDP +3.23,
-buy-and-hold -2.07, and spending the budget on YES at the window start +5.03. All eight
-incidents resolved YES from low prices, so backing YES wins by construction; the
-comparison that means something is aware against blind on the same markets. QMDP's
-adverse-selection loss fell from 138 to 66 (summed over incidents) and its trades roughly
-halved. The remaining sells against the insider (Maduro, d4vd, Axiom) come from QMDP itself:
-it assumes the outcome is revealed next step, so selling now looks nearly free in the YES
-case ("rebuy later") and saves money in the NO case, and at a 1-5c price the NO side keeps
-most of the prior even with an insider detected.
+Returns, last 168 h (mean over incidents), with limit orders filled by the real large
+orders on the other side: QMDP +3.76, QMDP with the particle filter +3.68, POMCPOW
++2.66, insider-blind QMDP +1.51, buy-and-hold -1.80, and spending the budget on YES at
+the window start +5.24. All eight incidents resolved YES from low prices, so backing YES
+wins by construction; the comparison that means something is aware against blind on the
+same markets. With limit orders the blind agent's quotes get picked off by the
+insiders' own orders (it gave +3.23 when taking liquidity). QMDP's adverse-selection loss
+summed over incidents is 37 (66 when taking liquidity, 138 under the Gaussian price
+model). The remaining sells against the insider (Axiom 20, Maduro and d4vd about 6 each)
+come from QMDP itself: it assumes the outcome is revealed next step, so selling now looks
+nearly free in the YES case ("rebuy later") and saves money in the NO case. At a 1-5c
+price the NO side keeps most of the prior even with an insider detected.
+
+POMCPOW (`python -m experiments.replay --pomcpow 500`, about 15 minutes) does not fix
+this. It plans with the simulator's Gaussian price model as its generative model, while
+the filter reads real prices with the heavy-tailed one, and its sampled values churn on
+near-ties as in the simulator: adverse-selection loss 87 summed over incidents, and +2.66
+on average.
 
 Caveats: eight incidents and three controls are case studies; the incident labels are
 publicly flagged wallets; the module expects one row per fill with the taker's wallet

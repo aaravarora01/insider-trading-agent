@@ -66,7 +66,7 @@ def run_episode(policy, params: MarketParams, seed: int) -> Episode:
         prices.append(obs.price)
         insider.append(state.insider)
         if obs.executed:
-            price = float(sim.fill_price(prior.log_odds, obs.executed, params))
+            price = float(sim.execution_price(prior.log_odds, obs.executed, params))
             trades.append(Trade(prior.t, obs.executed, price, prior.insider))
 
     beliefs = getattr(policy, "beliefs", None)

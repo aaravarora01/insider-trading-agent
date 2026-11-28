@@ -26,7 +26,8 @@ from agent.qmdp import QMDPSolver
 from experiments.evaluate import Episode, Trade, adverse_selection_loss
 from market.calibration import calibrated_params, load_report
 from market.flow import TraderType, WalletProfile
-from market.sim import (Action, MarketParams, Order, executed_quantity, fill_price, logit,
+from market.sim import (Action, MarketParams, Order, executed_quantity, execution_price,
+                        maker_fills, logit,
                         trade_cash)
 from polymarket import replay as rp
 
@@ -39,7 +40,9 @@ POLICIES = ("buy-and-hold", "buy YES (reference)", "QMDP (insider-blind)", "QMDP
             "QMDP (particle filter)", "QMDP (insider-blind), hold margin", "QMDP, hold margin")
 SHORT = {"buy-and-hold": "B&H", "buy YES (reference)": "YES-ref",
          "QMDP (insider-blind)": "blind", "QMDP": "QMDP", "QMDP (particle filter)": "QMDP-PF",
-         "QMDP (insider-blind), hold margin": "blind+m", "QMDP, hold margin": "QMDP+m"}
+         "QMDP (insider-blind), hold margin": "blind+m", "QMDP, hold margin": "QMDP+m",
+         "POMCPOW": "POMCPOW"}
+POMCPOW_ITERATIONS = 0   # set by --pomcpow; 0 leaves POMCPOW out
 # Tempering of the flow evidence, chosen on the control markets only: the
 # first setting (least tempering first) under which no control market is
 # flagged in more than CONTROL_MAX_FLAGGED of its hours.
@@ -100,6 +103,23 @@ class HeldOutModel:
         return rp.fit_clock_from(self.markets, exclude=exclude)
 
 
+class FrozenModel:
+    """The frozen model for held-out markets (step 6): the committed files,
+    nothing refit, the same pieces for every market. Use it in place of
+    HeldOutModel, with rp.LLR_CAP, rp.FLOW_WEIGHT = rp.LLR_CAP_FROZEN,
+    rp.FLOW_WEIGHT_FROZEN, and do not change it after seeing test data."""
+
+    def __init__(self):
+        self._params = rp.frozen_params()
+        self._clock = rp.FlowClock.load()
+
+    def params(self, exclude: str | None = None) -> MarketParams:
+        return self._params
+
+    def clock(self, exclude: str | None = None) -> rp.FlowClock:
+        return self._clock
+
+
 # ---------------------------------------------------------------- running a policy
 
 @dataclass
@@ -139,6 +159,9 @@ class BuyYes(BuyAndHold):
 
 
 def make_policies(params: MarketParams, solvers: dict[bool, QMDPSolver]) -> list:
+    """The policies, each with the replay filter. POMCPOW (with --pomcpow) plans
+    with the simulator as its generative model under the replay params and reads
+    real observations through the replay particle filter."""
     agent_p, filter_p = rp.agent_params(params), rp.filter_params(params)
 
     def exact(cls, aware, name):
@@ -153,22 +176,36 @@ def make_policies(params: MarketParams, solvers: dict[bool, QMDPSolver]) -> list
             exact(QMDPPolicy, False, "QMDP (insider-blind)"), exact(QMDPPolicy, True, "QMDP"),
             particle,
             exact(MarginQMDP, False, "QMDP (insider-blind), hold margin"),
-            exact(MarginQMDP, True, "QMDP, hold margin")]
+            exact(MarginQMDP, True, "QMDP, hold margin"),
+            *([pomcpow(agent_p, filter_p, solvers[True])] if POMCPOW_ITERATIONS else [])]
+
+
+def pomcpow(agent_p: MarketParams, filter_p: MarketParams, solver: QMDPSolver):
+    from agent.pomcpow import POMCPOWPolicy
+    pol = POMCPOWPolicy(agent_p, solver, iterations=POMCPOW_ITERATIONS, particles=PARTICLES)
+    pol.filter = ParticleFilter(filter_p, PARTICLES, flow_loglik=rp.clock_flow_loglik)
+    return pol
 
 
 def run_policy(policy, obs: list[rp.ReplayObservation], market: rp.ReplayMarket,
                params: MarketParams) -> Run:
-    """Counterfactual execution: fills at the observed price plus our impact; the
-    observed prices are not moved by us. Settles at the outcome at the reveal."""
+    """Counterfactual execution. With limit orders (the default) our order rests
+    at this hour's price and fills if a real large taker order on the other side
+    arrives in the next hour and reaches our quote (each with probability
+    maker_fill_share; seeded per market). Taker orders fill at the observed
+    price plus our impact. The observed prices are not moved by us. Settles at
+    the outcome at the reveal."""
     p = rp.agent_params(params)
+    rng = np.random.default_rng(int(market.id) if market.id.isdigit() else 0)
     policy.reset(obs[0])
     position, cash, trades = 0, p.budget, []
     for k in range(len(obs) - 1):
         action = policy.act()
         x = float(logit(obs[k].price))
-        q = executed_quantity(position, action, p, cash, x)
+        requested = executed_quantity(position, action, p, cash, x)
+        q = maker_fills(requested, obs[k + 1].trades, rng.random(), p)
         if q:
-            price = float(fill_price(x, q, p))
+            price = float(execution_price(x, q, p))
             cash += float(trade_cash(q, price, p))
             position += q
             active = market.onset is not None and obs[k].hour >= market.onset
@@ -402,7 +439,13 @@ def figure(results: dict, path: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=Path("results/replay"))
+    parser.add_argument("--pomcpow", type=int, default=0,
+                        help="POMCPOW iterations per decision (0: leave it out)")
     args = parser.parse_args()
+    global POMCPOW_ITERATIONS, POLICIES
+    POMCPOW_ITERATIONS = args.pomcpow
+    if args.pomcpow:
+        POLICIES = POLICIES + ("POMCPOW",)
 
     markets = rp.load_local_markets()
     model = HeldOutModel(markets)

@@ -1,3 +1,7 @@
+> **Out of date (2026-11-28):** the agent now posts limit orders only, and the replay uses
+> the heavy-tailed price model with insider jumps. Current numbers are in the README and
+> `results/*/summary.txt`; this file records what the status update reported.
+
 # Status update: notes and numbers
 
 > **Superseded numbers.** These notes were written for the status update, before the

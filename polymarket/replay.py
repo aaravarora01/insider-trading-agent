@@ -97,10 +97,12 @@ the calibrated uninformed rate (a prior worth PRIOR_HOURS hours). Only the past
 enters, so this is known at t. Retail and copy-bot rates split it in the
 calibrated proportion; insider and follower rates are the calibrated ones.
 
-Execution. The historical price was not moved by us. Our fills cost
-`fill_price(log_odds, q, params)` (the observed price plus our impact), but
-the filters are given impact = 0 so they do not subtract a move that never
-happened. Positions are held to the reveal and settle at the outcome.
+Execution. The historical price was not moved by us. By default the agent
+posts limit orders (as in the simulator): an order rests at the hour's price
+and fills if a real large taker order on the other side arrives in the next
+hour and reaches our quote (probability maker_fill_share each), so fills
+come from the actual flow, informed or not. Positions are held to the reveal
+and settle at the outcome. The filters are given impact = 0.
 
 Leakage rules:
 
@@ -614,6 +616,18 @@ def composition_loglik(trades: tuple[LargeTrade, ...], flow: flowmod.FlowParams,
 
 
 # ---------------------------------------------------------------- episodes
+
+def frozen_params() -> MarketParams:
+    """The frozen model for held-out markets, from committed files only:
+    market/calibrated.json and market/wallet_profiles.json (calibrated_params),
+    market/price_noise.json (noise model and insider jumps, fitted on all
+    development markets). The clock is FlowClock.load(); the flow tempering is
+    LLR_CAP_FROZEN and FLOW_WEIGHT_FROZEN."""
+    from market.calibration import calibrated_params
+    body = json.loads(PRICE_NOISE_PATH.read_text())
+    jumps = InsiderJumps(**body["insider_jumps"])
+    return jumps.apply(PriceNoise.load().apply(calibrated_params()))
+
 
 def agent_params(params: MarketParams) -> MarketParams:
     """The agent's model on real data: no news channel, its variance folded into noise."""

@@ -262,3 +262,12 @@ def test_default_params_keep_the_gaussian_price_term():
                 + normal_logpdf(move, (params.insider_drift * np.array([[0.0, 1.0]])
                                        + params.public_drift) * sign, params.noise_sd))
     assert np.allclose(ll, expected)
+
+
+def test_frozen_model_loads_from_committed_files():
+    from experiments.replay import FrozenModel
+    model = FrozenModel()
+    p = model.params()
+    assert p.insider_jump_prob > 0 and p.price_tail_dof < 10 and p.obs_noise_sd is not None
+    assert p.insider_drift == pytest.approx(p.insider_jump_prob * p.insider_jump_mean)
+    assert model.clock().multiplier([100.0])[0] == pytest.approx(1.0, rel=0.05)

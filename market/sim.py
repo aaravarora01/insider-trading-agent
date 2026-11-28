@@ -56,6 +56,17 @@ binds after losses.
 
 Policies return an `Action` (fixed lots) or an `Order` for an exact number of
 contracts.
+
+Limit orders only (`maker_only`, the default, as in the proposal: makers pay
+no fees). Each step the agent's order rests at the current price. It fills,
+whole, if a large taker order arrives on the other side (a taker buying NO
+fills our YES bid, and vice versa) and reaches our quote: each such order
+does with probability `maker_fill_share`, so P(fill) = 1 - (1 - share)^n for
+n opposite large orders this step. Unfilled orders lapse; the policy may post
+again. A resting order does not move the price, so there is no impact, but it
+is picked off: an insider buying YES fills our NO bids just before the price
+moves their way. With `maker_only=False` orders take liquidity at the
+post-impact price (the earlier model).
 """
 from __future__ import annotations
 
@@ -65,7 +76,8 @@ from enum import IntEnum
 
 import numpy as np
 
-from market.flow import FlowParams, LargeTrade, flow_loglik, insider_score, sample_flow
+from market.flow import (FlowParams, LargeTrade, flow_loglik, flow_rates, insider_score,
+                         sample_flow)
 
 
 @dataclass(frozen=True)
@@ -84,6 +96,8 @@ class MarketParams:
     large_lot: int = 3
     max_position: int = 6
     budget: float = 6.0          # starting cash; each contract pays 1
+    maker_only: bool = True      # post limit orders (see module docstring)
+    maker_fill_share: float = 0.5  # chance each opposite large taker order fills our quote
     initial_price_range: tuple[float, float] = (0.2, 0.8)
     efficient_price: bool = True  # False: noise is pure noise (the old model)
     # How the filters read observed prices (agent.belief.observation_loglik).
@@ -180,7 +194,7 @@ def requested_quantity(position: int, action: Action | Order, params: MarketPara
 def solvent(cash: float, position: int, quantity: int, log_odds: float,
             params: MarketParams) -> bool:
     """Whether trading `quantity` leaves us able to pay out either way."""
-    after = cash + float(trade_cash(quantity, fill_price(log_odds, quantity, params), params))
+    after = cash + float(trade_cash(quantity, execution_price(log_odds, quantity, params), params))
     return after >= -1e-9 and after + position + quantity >= -1e-9
 
 
@@ -198,8 +212,43 @@ def executed_quantity(position: int, action: Action | Order, params: MarketParam
 
 
 def fill_price(log_odds, quantity: int, params: MarketParams):
-    """Our order moves the price before it fills, so we pay our own impact."""
+    """A taker order moves the price before it fills, so we pay our own impact."""
     return sigmoid(log_odds + params.impact * quantity)
+
+
+def execution_price(log_odds, quantity: int, params: MarketParams):
+    """Limit orders fill at the quoted (current) price; taker orders at fill_price."""
+    return sigmoid(log_odds) if params.maker_only else fill_price(log_odds, quantity, params)
+
+
+def own_impact(params: MarketParams) -> float:
+    """How much our filled contracts move the price: resting orders do not."""
+    return 0.0 if params.maker_only else params.impact
+
+
+def opposite_side_index(quantity: int) -> int:
+    """Side index (market.flow.side_index) of the taker orders that fill our quote."""
+    return 0 if quantity > 0 else 1
+
+
+def maker_fill_prob(quantity: int, outcome: int, insider: bool, params: MarketParams) -> float:
+    """P(our resting order fills this step | hidden state): opposite large taker
+    orders are Poisson, each reaching our quote with probability maker_fill_share."""
+    if quantity == 0:
+        return 0.0
+    if not params.maker_only:
+        return 1.0
+    rate = flow_rates(outcome, insider, params.flow)[:, opposite_side_index(quantity)].sum()
+    return float(1.0 - np.exp(-params.maker_fill_share * rate))
+
+
+def maker_fills(quantity: int, trades, u: float, params: MarketParams) -> int:
+    """Whether a resting order fills given this step's large trades and a uniform u."""
+    if quantity == 0 or not params.maker_only:
+        return quantity
+    side = 1 if opposite_side_index(quantity) == 1 else -1
+    n = sum(1 for tr in trades if tr.side == side)
+    return quantity if u < 1.0 - (1.0 - params.maker_fill_share) ** n else 0
 
 
 def trade_cash(quantity: int, price, params: MarketParams):
@@ -218,9 +267,7 @@ def reset(params: MarketParams, rng: np.random.Generator) -> tuple[MarketState, 
 
 def step(state: MarketState, action: Action | Order, rng: np.random.Generator,
          params: MarketParams) -> tuple[MarketState, Observation, float]:
-    quantity = executed_quantity(state.position, action, params, state.cash, state.log_odds)
-    reward = float(trade_cash(quantity, fill_price(state.log_odds, quantity, params), params))
-    position = state.position + quantity
+    requested = executed_quantity(state.position, action, params, state.cash, state.log_odds)
 
     onset = state.onset
     if onset is None and rng.random() < params.onset_rate:
@@ -229,12 +276,16 @@ def step(state: MarketState, action: Action | Order, rng: np.random.Generator,
 
     s = outcome_sign(state.outcome)
     news = rng.normal(params.news_mean * s, params.news_sd)
+    noise = rng.normal(0.0, params.noise_sd)
+    trades, types = sample_flow(state.outcome, insider, params.flow, rng)
+    quantity = maker_fills(requested, trades, rng.random(), params)
+    reward = float(trade_cash(quantity, execution_price(state.log_odds, quantity, params), params))
+    position = state.position + quantity
     log_odds = (state.log_odds
-                + params.impact * quantity
+                + own_impact(params) * quantity
                 + params.news_weight * news
                 + (params.insider_drift * insider + params.public_drift) * s
-                + rng.normal(0.0, params.noise_sd))
-    trades, types = sample_flow(state.outcome, insider, params.flow, rng)
+                + noise)
     score = insider_score(flow_loglik(trades, params.flow))
 
     t = state.t + 1
