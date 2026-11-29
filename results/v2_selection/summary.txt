@@ -1,0 +1,49 @@
+Choose the v2 warm-up and hold margin on the development markets only.
+
+    python -m experiments.v2_select        # writes results/v2_selection/
+
+Rule, fixed before running: over WARMUPS x MARGINS, keep the settings under which
+every dev control market is flagged (aware v2 filter, P(insider) > 0.5) in at most
+CONTROL_MAX_FLAGGED of its last 168 h, the rule the flow tempering was chosen
+with. Among those, take the highest mean return of aware v2 QMDP over the 11 dev
+markets and the three windows; ties go to the smaller warm-up, then the smaller
+margin. HeldOutModel throughout (each market refit without itself), frozen
+tempering. No held-out (step 6) market is used.
+
+               aware  blind  trades  incidents_aware  controls_aware  worst_control_flagged  eligible
+warmup margin                                                                                        
+0      0.000   1.206  0.539   6.485            1.774          -0.307                  0.006      True
+       0.001   1.427 -0.599   4.636            2.155          -0.512                  0.006      True
+       0.002   1.206 -0.560   4.212            1.887          -0.611                  0.006      True
+       0.003   1.350 -0.598   3.576            2.084          -0.608                  0.006      True
+       0.005   1.383 -0.597   3.303            2.120          -0.584                  0.006      True
+       0.010   1.427 -0.522   2.364            2.206          -0.652                  0.006      True
+       0.020   0.964 -0.356   1.242            1.570          -0.652                  0.006      True
+       0.050  -0.112 -0.360   0.455            0.091          -0.652                  0.006      True
+72     0.000   2.658  0.785   4.970            3.754          -0.268                  0.006      True
+       0.001   2.710 -0.549   4.182            3.901          -0.464                  0.006      True
+       0.002   2.390 -0.519   3.727            3.476          -0.505                  0.006      True
+       0.003   2.417 -0.598   3.364            3.542          -0.583                  0.006      True
+       0.005   2.447 -0.522   3.212            3.583          -0.583                  0.006      True
+       0.010   2.131 -0.447   2.485            3.175          -0.652                  0.006      True
+       0.020   1.173 -0.355   1.364            1.857          -0.652                  0.006      True
+       0.050  -0.111 -0.359   0.455            0.091          -0.652                  0.006      True
+168    0.000   2.612  0.935   5.455            3.734          -0.381                  0.000      True
+       0.001   2.695 -0.428   4.152            3.889          -0.491                  0.000      True
+       0.002   2.383 -0.448   3.758            3.480          -0.543                  0.000      True
+       0.003   2.422 -0.523   3.394            3.532          -0.541                  0.000      True
+       0.005   2.432 -0.447   3.242            3.563          -0.583                  0.000      True
+       0.010   2.103 -0.372   2.545            3.137          -0.652                  0.000      True
+       0.020   1.243 -0.355   1.394            1.954          -0.652                  0.000      True
+       0.050  -0.111 -0.359   0.455            0.091          -0.652                  0.000      True
+336    0.000   2.641  0.831   4.848            3.730          -0.264                  0.006      True
+       0.001   2.702 -0.487   4.152            3.885          -0.453                  0.006      True
+       0.002   2.389 -0.523   3.727            3.475          -0.505                  0.006      True
+       0.003   2.435 -0.373   3.455            3.536          -0.503                  0.006      True
+       0.005   2.448 -0.372   3.182            3.584          -0.583                  0.006      True
+       0.010   2.117 -0.372   2.545            3.155          -0.652                  0.006      True
+       0.020   1.238 -0.355   1.455            1.947          -0.652                  0.006      True
+       0.050  -0.111 -0.359   0.455            0.091          -0.652                  0.006      True
+
+chosen: warm-up 72 h, margin 0.001: mean aware return +2.710 (blind -0.549); worst control flagged 1%
+frozen QMDP (warm-up 0, margin 0): aware +1.206, blind +0.539

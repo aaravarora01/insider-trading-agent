@@ -271,3 +271,34 @@ def test_frozen_model_loads_from_committed_files():
     assert p.insider_jump_prob > 0 and p.price_tail_dof < 10 and p.obs_noise_sd is not None
     assert p.insider_drift == pytest.approx(p.insider_jump_prob * p.insider_jump_mean)
     assert model.clock().multiplier([100.0])[0] == pytest.approx(1.0, rel=0.05)
+
+
+def test_v2_warmup_reads_history_without_trading_and_returns_window_beliefs():
+    from agent.qmdp import QMDPSolver
+    from agent.belief import BeliefFilter
+    from experiments import replay as er
+    model = er.FrozenModel()
+    params = model.params()
+    agent_p = rp.agent_params(params)
+    market = simple_market(orders_at=(5, 6, 7, 20))
+    rates = pd.Series(0.1, index=market.prices.index)
+    warm, obs = er.warm_episode(market, 12, 24, rates, agent_p)
+    assert warm[-1].hour + pd.Timedelta(hours=1) == obs[0].hour and obs[-1].hour == hour(39)
+    assert obs[0].hour == hour(28) and obs[0].trades == ()          # hour 28 has no orders
+    solver = QMDPSolver(agent_p, model_insiders=True)
+
+    def exact(cls, aware, name):
+        pol = cls(agent_p, solver, model_insiders=aware)
+        pol.filter = BeliefFilter(rp.filter_params(params), model_insiders=aware,
+                                  flow_loglik=rp.clock_flow_loglik)
+        pol.name = name
+        return pol
+
+    cold, = [p for p in er.v2_policies(exact, 0, 1e9) if p.name == "QMDP v2"]
+    hot, = [p for p in er.v2_policies(exact, 24, 1e9) if p.name == "QMDP v2"]
+    rc = er.run_policy(cold, obs, market, params)
+    rh = er.run_policy(hot, obs, market, params, warm)
+    assert len(rc.beliefs) == len(rh.beliefs) == len(obs)
+    assert not rc.trades and not rh.trades                           # margin blocks all trades
+    # the warm filter starts the window having already seen the early orders
+    assert rh.beliefs[0][:, 1].sum() > rc.beliefs[0][:, 1].sum()

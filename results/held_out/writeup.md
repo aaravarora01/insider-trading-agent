@@ -41,9 +41,14 @@ Detection, exact filter, last 168 h (the particle filter agrees to within 2 poin
 In plain words, the filter went above 0.5 within hours of the Nov 16 cluster's first buys and stayed
 there (max P 1.00) for most of the week before the statement. Under the pre-registered rule those hours count as "pre-onset", i.e. false alarms,
 because that rule only recognises the later cluster. In the 24 h and 72 h windows the filter
-restarts closer to the reveal. There it first flags Nov 22 20:00 (7 h before the
-statement), but that flag was set off by an *unflagged* wallet selling about 94,000 YES
-contracts. The aware agent read it as an insider on the NO side.
+restarts from a blank belief closer to the reveal. There it first flags Nov 22 20:00, 7 h
+before the statement, after an *unflagged* wallet sold about 94,000 YES contracts.
+The short-window losses below do not come from that flag. Tracing the 24 h run hour by
+hour (corrected after a first reading), aware QMDP buys NO from 03:00, when P(insider) is
+about 0.01, and holds once the flag rises. Far from the close QMDP's action values are
+nearly tied: the edge over holding is about $0.0001 when nothing is flagged, so plain
+argmax trades on noise. The blank start and the near-tie trading are what the post-hoc
+v2 policies address (`results/held_out_v2/`).
 
 Returns ($; 1 contract = 1,000 real contracts), reveal = statement:
 
@@ -57,7 +62,7 @@ With reveal = announcement, the 168 h returns are QMDP +5.54, blind +5.66, POMCP
 +2.81; at 24 h QMDP -0.05. The hold-margin variants never trade. Adverse-selection loss
 (trading against the insider after the onset, 168 h) is 0 for every policy under the
 pre-registered onset. Under the post-hoc onset with reveal = announcement it is 11.57 for QMDP and 20.52 for POMCPOW
-(5.82 for POMCPOW with reveal = statement). That is the cost of the NO bet above.
+(5.82 for POMCPOW with reveal = statement), from NO positions held after the onset.
 
 The board market ("resignation or removal by Nov 13") has no labelled wallets. It has a 13 h window,
 2 large orders, flagged 31% of hours (max P 0.91) and no trades by any policy.
