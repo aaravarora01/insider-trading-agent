@@ -41,8 +41,21 @@ POLICIES = ("buy-and-hold", "buy YES (reference)", "QMDP (insider-blind)", "QMDP
 SHORT = {"buy-and-hold": "B&H", "buy YES (reference)": "YES-ref",
          "QMDP (insider-blind)": "blind", "QMDP": "QMDP", "QMDP (particle filter)": "QMDP-PF",
          "QMDP (insider-blind), hold margin": "blind+m", "QMDP, hold margin": "QMDP+m",
-         "POMCPOW": "POMCPOW"}
+         "POMCPOW": "POMCPOW", "QMDP v2 (insider-blind)": "blind-v2", "QMDP v2": "QMDP-v2"}
 POMCPOW_ITERATIONS = 0   # set by --pomcpow; 0 leaves POMCPOW out
+# v2 (post-hoc, after the step 6 held-out test; not part of frozen-v1). Two fixes:
+# - warm-up: the filter reads V2_WARMUP hours before the window (observe only), so
+#   short windows do not start from a blank belief;
+# - hold margin: trade only when the best action beats holding by V2_MARGIN ($).
+#   Far from the close QMDP's values are nearly tied and plain argmax trades on
+#   tenths of a cent (dev: median edge 0.0001 when nothing is flagged, 0.003-0.016
+#   when an insider is); HOLD_MARGIN = 0.05 is so wide it never trades.
+# Both are chosen on the dev markets only (`python -m experiments.v2_select`,
+# results/v2_selection/). Off unless V2 is set (--v2), so the frozen columns are unchanged.
+V2 = False
+V2_WARMUP = 72
+V2_MARGIN = 0.001
+V2_POLICIES = ("QMDP v2 (insider-blind)", "QMDP v2")
 # Tempering of the flow evidence, chosen on the control markets only: the
 # first setting (least tempering first) under which no control market is
 # flagged in more than CONTROL_MAX_FLAGGED of its hours.
@@ -177,7 +190,18 @@ def make_policies(params: MarketParams, solvers: dict[bool, QMDPSolver]) -> list
             particle,
             exact(MarginQMDP, False, "QMDP (insider-blind), hold margin"),
             exact(MarginQMDP, True, "QMDP, hold margin"),
-            *([pomcpow(agent_p, filter_p, solvers[True])] if POMCPOW_ITERATIONS else [])]
+            *([pomcpow(agent_p, filter_p, solvers[True])] if POMCPOW_ITERATIONS else []),
+            *(v2_policies(exact) if V2 else [])]
+
+
+def v2_policies(exact, warmup: int | None = None, margin: float | None = None) -> list:
+    out = []
+    for aware, name in zip((False, True), V2_POLICIES):
+        pol = exact(MarginQMDP, aware, name)
+        pol.margin = V2_MARGIN if margin is None else margin
+        pol.warmup_hours = V2_WARMUP if warmup is None else warmup
+        out.append(pol)
+    return out
 
 
 def pomcpow(agent_p: MarketParams, filter_p: MarketParams, solver: QMDPSolver):
@@ -188,16 +212,22 @@ def pomcpow(agent_p: MarketParams, filter_p: MarketParams, solver: QMDPSolver):
 
 
 def run_policy(policy, obs: list[rp.ReplayObservation], market: rp.ReplayMarket,
-               params: MarketParams) -> Run:
+               params: MarketParams, warmup: list[rp.ReplayObservation] = ()) -> Run:
     """Counterfactual execution. With limit orders (the default) our order rests
     at this hour's price and fills if a real large taker order on the other side
     arrives in the next hour and reaches our quote (each with probability
     maker_fill_share; seeded per market). Taker orders fill at the observed
     price plus our impact. The observed prices are not moved by us. Settles at
-    the outcome at the reveal."""
+    the outcome at the reveal. `warmup` (v2): observations before the window that
+    the policy reads without trading; beliefs are returned for the window only."""
     p = rp.agent_params(params)
     rng = np.random.default_rng(int(market.id) if market.id.isdigit() else 0)
-    policy.reset(obs[0])
+    if warmup:
+        policy.reset(warmup[0])
+        for o in list(warmup[1:]) + [obs[0]]:
+            policy.update(o)
+    else:
+        policy.reset(obs[0])
     position, cash, trades = 0, p.budget, []
     for k in range(len(obs) - 1):
         action = policy.act()
@@ -214,7 +244,19 @@ def run_policy(policy, obs: list[rp.ReplayObservation], market: rp.ReplayMarket,
     reward = cash + position * market.outcome - p.budget
     beliefs = getattr(policy, "beliefs", None)
     return Run(policy.name, float(reward), trades,
-               None if beliefs is None else np.array(beliefs))
+               None if beliefs is None else np.array(beliefs[len(warmup):]))
+
+
+def warm_episode(market: rp.ReplayMarket, window: int, warmup: int, context, agent_p
+                 ) -> tuple[list, list]:
+    """(warm-up observations, window observations) from one long episode, so the
+    window's first hour keeps its trades."""
+    obs = rp.episode(market, window, context, agent_p)
+    if not obs:
+        return [], []
+    long = rp.episode(market, window + warmup, context, agent_p)
+    warm = [o for o in long if o.hour < obs[0].hour]
+    return warm, long[len(warm):]
 
 
 # ---------------------------------------------------------------- metrics
@@ -295,8 +337,13 @@ def replay_all(markets: list[rp.ReplayMarket], model: HeldOutModel) -> dict:
             if len(obs) < 2:
                 continue
             hours = pd.DatetimeIndex([o.hour for o in obs])
-            runs = [run_policy(pol, obs, market, params)
-                    for pol in make_policies(params, solvers)]
+            runs = []
+            for pol in make_policies(params, solvers):
+                if getattr(pol, "warmup_hours", 0):
+                    warm, wobs = warm_episode(market, window, pol.warmup_hours, context, agent_p)
+                    runs.append(run_policy(pol, wobs, market, params, warm))
+                else:
+                    runs.append(run_policy(pol, obs, market, params))
             per_window[window] = {
                 "start": str(hours[0]), "hours": len(obs),
                 "returns": {r.policy: r.reward for r in runs},
@@ -439,13 +486,18 @@ def figure(results: dict, path: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=Path("results/replay"))
+    parser.add_argument("--v2", action="store_true",
+                        help="add the post-hoc v2 policies (warm-up + hold margin)")
     parser.add_argument("--pomcpow", type=int, default=0,
                         help="POMCPOW iterations per decision (0: leave it out)")
     args = parser.parse_args()
-    global POMCPOW_ITERATIONS, POLICIES
+    global POMCPOW_ITERATIONS, POLICIES, V2
     POMCPOW_ITERATIONS = args.pomcpow
     if args.pomcpow:
         POLICIES = POLICIES + ("POMCPOW",)
+    if args.v2:
+        V2 = True
+        POLICIES = POLICIES + V2_POLICIES
 
     markets = rp.load_local_markets()
     model = HeldOutModel(markets)

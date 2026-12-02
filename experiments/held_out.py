@@ -30,6 +30,7 @@ from polymarket.flagged import load_flagged
 from polymarket.observation import point_in_time_features
 
 OUT = Path("results/held_out")
+OUT_V2 = Path("results/held_out_v2")   # post-hoc v2 policies next to the frozen ones
 MIDTERMS_CSV = OUT / "midterm_markets.csv"
 WALLETS_FILE = api.API_DIR / "test_wallets.parquet"
 
@@ -133,13 +134,16 @@ def _replay_one(market: rp.ReplayMarket) -> dict:
     return er.replay_all([market], er.FrozenModel())
 
 
-def run_frozen(markets: list[rp.ReplayMarket], workers: int) -> dict:
+def run_frozen(markets: list[rp.ReplayMarket], workers: int, v2: bool = False) -> dict:
     """`er.replay_all` with FrozenModel, one process per market (fork keeps the
     frozen settings set below)."""
     rp.LLR_CAP, rp.FLOW_WEIGHT = rp.LLR_CAP_FROZEN, rp.FLOW_WEIGHT_FROZEN
     er.POMCPOW_ITERATIONS = 500
     if "POMCPOW" not in er.POLICIES:
         er.POLICIES = er.POLICIES + ("POMCPOW",)
+    if v2 and not er.V2:
+        er.V2 = True
+        er.POLICIES = er.POLICIES + er.V2_POLICIES
     results = {}
     with ProcessPoolExecutor(workers) as pool:
         for r in pool.map(_replay_one, markets):
@@ -210,6 +214,9 @@ def summary(results: dict, specs: dict) -> tuple[str, dict]:
     lines.append(f"Frozen model (git tag frozen-v1): per-order LLR cap {rp.LLR_CAP_FROZEN}, flow "
                  f"weight {rp.FLOW_WEIGHT_FROZEN}, flag P(insider) > {er.THRESHOLD}, "
                  f"POMCPOW {er.POMCPOW_ITERATIONS} iterations. Nothing refit.")
+    if er.V2:
+        lines.append(f"POST-HOC v2 columns (QMDP-v2, blind-v2): warm-up {er.V2_WARMUP} h, hold margin "
+                     f"{er.V2_MARGIN}, chosen on the dev markets only (results/v2_selection/).")
     lines.append("")
     # Jensen Huang
     base = JENSEN[0]
@@ -222,7 +229,7 @@ def summary(results: dict, specs: dict) -> tuple[str, dict]:
                      f"large taker orders observed: {r['flagged_wallet_orders_observed']}")
         extra["jensen"][key] = {"onset": r["onset"], "reveal": r["reveal"]}
         for window in er.WINDOWS:
-            for pol in ("QMDP", "QMDP (particle filter)"):
+            for pol in ("QMDP", "QMDP (particle filter)") + (("QMDP v2",) if er.V2 else ()):
                 d = jensen_detection(r, base, pol, window)
                 extra["jensen"][key][f"{pol}|{window}"] = d
                 if not d:
@@ -278,8 +285,9 @@ def midterm_block(results: dict, role: str, title: str, extra: dict) -> list[str
     lines = [f"MIDTERMS, {title}. Exploratory; no insider labels; never tuned on. Share of "
              f"the last {er.PRIMARY} h flagged"]
     head = (f"{'market':<12}{'question':<58}{'hours':>6}{'exact':>7}{'PF':>6}{'maxP':>6}"
-            f"{'blind':>8}{'QMDP':>8}")
+            f"{'blind':>8}{'QMDP':>8}" + (f"{'v2':>6}{'bl-v2':>8}{'Q-v2':>8}" if er.V2 else ""))
     lines += [head, "-" * len(head)]
+    v2_h = 0
     flagged_h = total_h = flagged_pf = 0
     shares, info = [], extra.setdefault(role, {})
     for mid, r in results.items():
@@ -294,6 +302,8 @@ def midterm_block(results: dict, role: str, title: str, extra: dict) -> list[str
             flagged_pf += dp["flagged_share"] * dp["hours"]
             total_h += d["hours"]
             shares.append(d["flagged_share"])
+            if er.V2:
+                v2_h += w["detection"]["QMDP v2"]["flagged_share"] * d["hours"]
         close = pd.Timestamp(r["scheduled_close"])
         cand = [{**c, "after_polls_closed": pd.Timestamp(c["hour"]) >= close}
                 for c in candidates(r)]
@@ -303,6 +313,9 @@ def midterm_block(results: dict, role: str, title: str, extra: dict) -> list[str
         lines.append(f"{mid[:10]:<12}{q:<58}{d['hours']:>6}{d['flagged_share']:>7.0%}"
                      f"{dp['flagged_share']:>6.0%}{d['max_prob']:>6.2f}"
                      f"{w['returns']['QMDP (insider-blind)']:>+8.2f}{w['returns']['QMDP']:>+8.2f}"
+                     + (f"{w['detection']['QMDP v2']['flagged_share']:>6.0%}"
+                        f"{w['returns']['QMDP v2 (insider-blind)']:>+8.2f}"
+                        f"{w['returns']['QMDP v2']:>+8.2f}" if er.V2 else "")
                      + ("" if r["role"] == role else "  (JH board, unlabeled)"))
     n_all = sum(r["role"] == role for r in results.values())
     if total_h:
@@ -311,6 +324,9 @@ def midterm_block(results: dict, role: str, title: str, extra: dict) -> list[str
                      f"markets have a {er.PRIMARY} h window; flagged >5% of hours in "
                      f"{sum(x > 0.05 for x in shares)}, >25% in {sum(x > 0.25 for x in shares)}")
         extra[f"{role}_flagged_share_overall"] = flagged_h / total_h
+        if er.V2:
+            lines.append(f"overall, v2 filter (warm-up): {v2_h / total_h:.1%} flagged")
+            extra[f"{role}_flagged_share_overall_v2"] = v2_h / total_h
     lines.append("Candidates (flag followed within 24 h by a >= 0.15 move toward the eventual "
                  "winner; not detections). After polls closed = public returns:")
     n = 0
@@ -409,15 +425,16 @@ def cmd_run(args) -> None:
     for m in markets:
         print(f"  {m.id[:10]} {m.role:<9} orders {len(m.orders):>5}  onset {m.onset}  "
               f"reveal {m.reveal}  {m.question[:50]}", flush=True)
-    results = run_frozen(markets, args.workers)
+    results = run_frozen(markets, args.workers, args.v2)
     text, extra = summary(results, specs)
     print(text)
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "summary.txt").write_text(text + "\n")
+    out = OUT_V2 if args.v2 else OUT
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "summary.txt").write_text(text + "\n")
     er.figure({mid: r for mid, r in results.items() if r["role"] in ("incident", "unlabeled")},
-              OUT / "incidents.png")
+              out / "incidents.png")
     er.figure({mid: r for mid, r in results.items() if r["role"] == "midterm-close"},
-              OUT / "midterms_at_close.png")
+              out / "midterms_at_close.png")
     report = {"markets": clean(results), "jensen": extra.get("jensen"),
               "midterms": extra.get("midterm"), "midterms_at_close": extra.get("midterm-close"),
               "midterm_flagged_share_overall": extra.get("midterm_flagged_share_overall"),
@@ -427,15 +444,18 @@ def cmd_run(args) -> None:
                            "flow_weight": rp.FLOW_WEIGHT_FROZEN, "windows": er.WINDOWS,
                            "primary": er.PRIMARY, "threshold": er.THRESHOLD,
                            "pomcpow_iterations": er.POMCPOW_ITERATIONS,
+                           "v2": {"warmup": er.V2_WARMUP, "margin": er.V2_MARGIN} if er.V2 else None,
                            "history_wallets": int(history["wallet"].nunique()),
                            "history_rows": int(len(history))}}
-    (OUT / "metrics.json").write_text(json.dumps(report, indent=2, default=str) + "\n")
+    (out / "metrics.json").write_text(json.dumps(report, indent=2, default=str) + "\n")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=["validate", "download", "wallets", "run"])
     parser.add_argument("--workers", type=int, default=16)
+    parser.add_argument("--v2", action="store_true",
+                        help="also run the post-hoc v2 policies; writes results/held_out_v2/")
     args = parser.parse_args()
     {"validate": cmd_validate, "download": cmd_download, "wallets": cmd_wallets,
      "run": cmd_run}[args.command](args)
